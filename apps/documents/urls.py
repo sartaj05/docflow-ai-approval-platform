@@ -16,6 +16,11 @@ urlpatterns = [
         name="attachment_detail",
     ),
     path(
+        "attachments/<int:pk>/download/",
+        views.attachment_download,
+        name="attachment_download",
+    ),
+    path(
         "attachments/<int:pk>/delete/",
         views.attachment_delete,
         name="attachment_delete",
@@ -39,6 +44,11 @@ urlpatterns = [
         "attachments/<int:pk>/versions/<int:version_pk>/compare/",
         views.attachment_version_compare,
         name="attachment_version_compare",
+    ),
+    path(
+        "attachments/<int:pk>/versions/<int:version_pk>/download/",
+        views.attachment_version_download,
+        name="attachment_version_download",
     ),
     path(
         "attachments/<int:pk>/versions/<int:version_pk>/rollback/",

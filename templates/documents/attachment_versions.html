@@ -50,8 +50,8 @@
         </div>
 
         {% if attachment.file %}
-            <a href="{{ attachment.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                Open Current
+            <a href="{% url 'documents:attachment_download' attachment.pk %}" class="btn btn-sm btn-outline-primary">
+                Download Current
             </a>
         {% endif %}
     </div>
@@ -139,8 +139,8 @@
 
                             <td class="text-end">
                                 {% if version.file %}
-                                    <a href="{{ version.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                        Open
+                                    <a href="{% url 'documents:attachment_version_download' attachment.pk version.pk %}" class="btn btn-sm btn-outline-primary">
+                                        Download
                                     </a>
                                 {% endif %}
 

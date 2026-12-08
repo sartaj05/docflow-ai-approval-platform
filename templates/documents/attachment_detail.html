@@ -17,8 +17,8 @@
         </a>
 
         {% if attachment.file %}
-            <a href="{{ attachment.file.url }}" target="_blank" class="btn btn-outline-primary">
-                Open File
+            <a href="{% url 'documents:attachment_download' attachment.pk %}" class="btn btn-outline-primary">
+                Download File
             </a>
         {% endif %}
 

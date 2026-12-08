@@ -1015,8 +1015,7 @@
                                     <div class="discussion-attachments mt-3">
                                         {% for attachment in comment.attachments.all %}
                                             <a
-                                                href="{{ attachment.file.url }}"
-                                                target="_blank"
+                                                href="{% url 'documents:attachment_download' attachment.pk %}"
                                                 class="discussion-attachment-pill"
                                             >
                                                 📎 {{ attachment.original_filename }}
@@ -1115,8 +1114,7 @@
                                                         <div class="discussion-attachments mt-3">
                                                             {% for attachment in reply.attachments.all %}
                                                                 <a
-                                                                    href="{{ attachment.file.url }}"
-                                                                    target="_blank"
+                                                                    href="{% url 'documents:attachment_download' attachment.pk %}"
                                                                     class="discussion-attachment-pill"
                                                                 >
                                                                     📎 {{ attachment.original_filename }}

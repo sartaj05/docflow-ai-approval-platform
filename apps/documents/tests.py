@@ -1,3 +1,82 @@
-from django.test import TestCase
+import tempfile
 
-# Create your tests here.
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from apps.accounts.models import User, UserRole
+from apps.approvals.models import DocumentRequest
+from apps.documents.models import DocumentAttachment
+from apps.organizations.models import Organization
+
+
+@override_settings(MEDIA_ROOT=tempfile.gettempdir())
+class ProtectedDocumentDownloadTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="Primary Organization",
+            email="primary@example.com",
+        )
+        self.other_organization = Organization.objects.create(
+            name="Other Organization",
+            email="other@example.com",
+        )
+        self.user = User.objects.create_user(
+            username="primary-user",
+            email="primary@example.com",
+            password="test-password",
+        )
+        self.user.profile.organization = self.organization
+        self.user.profile.role = UserRole.STAFF
+        self.user.profile.save()
+
+        self.other_user = User.objects.create_user(
+            username="other-user",
+            email="other@example.com",
+            password="test-password",
+        )
+        self.other_user.profile.organization = self.other_organization
+        self.other_user.profile.role = UserRole.STAFF
+        self.other_user.profile.save()
+
+        self.document_request = DocumentRequest.objects.create(
+            organization=self.organization,
+            created_by=self.user,
+            title="Private request",
+        )
+        self.attachment = DocumentAttachment.objects.create(
+            request=self.document_request,
+            uploaded_by=self.user,
+            file=SimpleUploadedFile(
+                "private.txt",
+                b"private document contents",
+                content_type="text/plain",
+            ),
+            original_filename="private.txt",
+            file_type="txt",
+            file_size=25,
+        )
+
+    def tearDown(self):
+        if self.attachment.file:
+            self.attachment.file.delete(save=False)
+
+    def test_creator_can_download_attachment(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("documents:attachment_download", args=[self.attachment.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), b"private document contents")
+        self.assertIn("attachment", response["Content-Disposition"])
+
+    def test_other_organization_cannot_download_attachment(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(
+            reverse("documents:attachment_download", args=[self.attachment.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)

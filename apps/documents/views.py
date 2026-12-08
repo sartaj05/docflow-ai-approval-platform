@@ -1,5 +1,9 @@
+import mimetypes
+import os
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -392,6 +396,45 @@ def attachment_detail(request, pk):
 
 
 @login_required
+def attachment_download(request, pk):
+    """Stream an attachment only after the request scope has been checked."""
+
+    attachment = get_object_or_404(
+        DocumentAttachment.objects.select_related(
+            "request",
+            "request__organization",
+        ),
+        pk=pk,
+    )
+    get_object_or_404(
+        get_scoped_document_request_queryset(request.user),
+        pk=attachment.request_id,
+    )
+
+    if not attachment.file:
+        raise Http404("The requested document is not available.")
+
+    create_audit_log(
+        request=request,
+        organization=attachment.request.organization,
+        action=AuditAction.DOWNLOADED,
+        model_name="DocumentAttachment",
+        object_id=attachment.pk,
+        message=f"Document '{attachment.original_filename}' downloaded.",
+        extra_data={"request_id": attachment.request_id, "channel": "web"},
+    )
+
+    filename = os.path.basename(attachment.original_filename)
+    content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return FileResponse(
+        attachment.file.open("rb"),
+        as_attachment=True,
+        filename=filename,
+        content_type=content_type,
+    )
+
+
+@login_required
 def attachment_delete(request, pk):
     attachment = get_object_or_404(
         DocumentAttachment.objects.select_related(
@@ -754,6 +797,58 @@ def attachment_version_compare(request, pk, version_pk):
             "document_request": attachment.request,
             "can_rollback": can_rollback_attachment(request.user, attachment),
         },
+    )
+
+
+@login_required
+def attachment_version_download(request, pk, version_pk):
+    """Stream an historical attachment version after the same access check."""
+
+    attachment = get_object_or_404(
+        DocumentAttachment.objects.select_related(
+            "request",
+            "request__organization",
+        ),
+        pk=pk,
+    )
+    version = get_object_or_404(
+        DocumentAttachmentVersion,
+        pk=version_pk,
+        attachment=attachment,
+    )
+
+    if not can_view_attachment_versions(request.user, attachment):
+        messages.error(request, "You do not have permission to download this version.")
+        return redirect("approvals:request_list")
+
+    if not version.file:
+        raise Http404("The requested document version is not available.")
+
+    create_audit_log(
+        request=request,
+        organization=attachment.request.organization,
+        action=AuditAction.DOWNLOADED,
+        model_name="DocumentAttachmentVersion",
+        object_id=version.pk,
+        message=(
+            f"Document version {version.version_number} for "
+            f"'{attachment.original_filename}' downloaded."
+        ),
+        extra_data={
+            "request_id": attachment.request_id,
+            "attachment_id": attachment.pk,
+            "version_number": version.version_number,
+            "channel": "web",
+        },
+    )
+
+    filename = os.path.basename(version.original_filename)
+    content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return FileResponse(
+        version.file.open("rb"),
+        as_attachment=True,
+        filename=filename,
+        content_type=content_type,
     )
 
 
