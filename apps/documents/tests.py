@@ -1,4 +1,5 @@
 import tempfile
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -7,6 +8,7 @@ from django.urls import reverse
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
 from apps.documents.models import DocumentAttachment
+from apps.documents.services.document_processor import process_document_file
 from apps.organizations.models import Organization
 
 
@@ -80,3 +82,24 @@ class ProtectedDocumentDownloadTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class ImageOCRProcessingTests(TestCase):
+    @patch("apps.documents.services.document_processor.run_ocr_for_file")
+    def test_image_processing_uses_ocr_pipeline(self, run_ocr):
+        run_ocr.return_value = {
+            "success": True,
+            "text": "Invoice total 1200",
+            "confidence": 91.5,
+        }
+
+        result = process_document_file("/tmp/invoice.png", "invoice.png")
+
+        self.assertEqual(result["text"], "Invoice total 1200")
+        self.assertTrue(result["ocr_used"])
+        self.assertEqual(result["ocr_confidence"], 91.5)
+        self.assertEqual(result["ocr_status"], "SUCCESS")
+        run_ocr.assert_called_once_with(
+            file_path="/tmp/invoice.png",
+            file_type="png",
+        )

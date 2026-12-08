@@ -19,8 +19,8 @@ from apps.documents.forms import (
 )
 from apps.documents.models import DocumentAttachment, DocumentAttachmentVersion
 from apps.documents.services.ai_processor import process_attachment_with_ai
+from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.file_helpers import get_file_type
-from apps.documents.services.pdf_extractor import extract_text_from_pdf
 from apps.documents.services.versioning import (
     replace_attachment_file,
     rollback_attachment_to_version,
@@ -183,61 +183,30 @@ def can_correct_attachment_text(user, attachment):
 
 def extract_text_for_attachment(attachment):
     """
-    Extract text from attachment and save result.
+    Extract text from any supported attachment and save the result.
 
-    This supports both old extractor style:
-        extracted_text, error = extract_text_from_pdf(path)
-
-    And new OCR extractor style:
-        {"text": "...", "ocr_used": True, ...}
+    The shared document processor handles text PDFs, scanned PDFs, and images so
+    browser uploads and API uploads use the same extraction behavior.
     """
 
-    if not attachment.is_pdf:
-        attachment.processing_error = "AI text extraction currently supports PDF files only."
-        attachment.save(
-            update_fields=[
-                "processing_error",
-            ]
-        )
-        return False
+    result = process_document_file(
+        file_path=attachment.file.path,
+        filename=attachment.original_filename,
+    )
 
-    result = extract_text_from_pdf(attachment.file.path)
-
-    extracted_text = ""
-    error = ""
-
-    if isinstance(result, dict):
-        extracted_text = result.get("text", "") or ""
-        error = result.get("error", "") or ""
-
-        if hasattr(attachment, "ocr_used"):
-            attachment.ocr_used = result.get("ocr_used", False)
-
-        if hasattr(attachment, "ocr_confidence"):
-            attachment.ocr_confidence = result.get("ocr_confidence")
-
-        if hasattr(attachment, "ocr_status"):
-            attachment.ocr_status = result.get("ocr_status", "NOT_REQUIRED")
-
-    else:
-        extracted_text, error = result
-
-    attachment.extracted_text = extracted_text or ""
-    attachment.processing_error = error or ""
+    attachment.extracted_text = result.get("text", "") or ""
+    attachment.processing_error = result.get("error", "") or ""
+    attachment.ocr_used = result.get("ocr_used", False)
+    attachment.ocr_confidence = result.get("ocr_confidence")
+    attachment.ocr_status = result.get("ocr_status", "NOT_REQUIRED")
 
     update_fields = [
         "extracted_text",
         "processing_error",
+        "ocr_used",
+        "ocr_confidence",
+        "ocr_status",
     ]
-
-    if hasattr(attachment, "ocr_used"):
-        update_fields.append("ocr_used")
-
-    if hasattr(attachment, "ocr_confidence"):
-        update_fields.append("ocr_confidence")
-
-    if hasattr(attachment, "ocr_status"):
-        update_fields.append("ocr_status")
 
     if hasattr(attachment, "updated_at"):
         update_fields.append("updated_at")
