@@ -8,6 +8,7 @@ from apps.approvals.models import (
 )
 from apps.departments.models import Department
 from apps.api.permissions import get_user_organization
+from apps.search_app.models import SavedSearchFilter
 
 
 class RequestListSerializer(serializers.ModelSerializer):
@@ -206,3 +207,21 @@ class RequestTemplateSerializer(serializers.ModelSerializer):
         if workflow and not workflow.steps.exists():
             raise serializers.ValidationError({"workflow": "Selected workflow has no steps."})
         return attrs
+
+
+class SavedSearchFilterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SavedSearchFilter
+        fields = ["id", "name", "filters", "is_shared", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate_filters(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("filters must be a JSON object.")
+        allowed = {"q", "search_type", "status", "risk_level", "date_from", "date_to"}
+        unknown = set(value) - allowed
+        if unknown:
+            raise serializers.ValidationError(
+                f"Unsupported saved filter fields: {', '.join(sorted(unknown))}."
+            )
+        return value

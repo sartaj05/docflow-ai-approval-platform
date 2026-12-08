@@ -2,8 +2,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.api.permissions import HasActiveWorkspace
+from apps.api.permissions import HasActiveWorkspace, get_user_organization
 from apps.search_app.forms import GlobalSearchForm
+from apps.search_app.models import SavedSearchFilter
 from apps.search_app.services.search_engine import build_global_search_results
 
 
@@ -11,7 +12,25 @@ class GlobalSearchAPIView(APIView):
     permission_classes = [IsAuthenticated, HasActiveWorkspace]
 
     def get(self, request):
-        form = GlobalSearchForm(request.query_params)
+        query_params = request.query_params.copy()
+        saved_filter_id = query_params.pop("saved_filter", [None])[0]
+        if saved_filter_id:
+            organization = get_user_organization(request.user)
+            saved_filter = SavedSearchFilter.objects.filter(pk=saved_filter_id).filter(
+                user=request.user,
+                organization=organization,
+            ).first()
+            if not saved_filter and organization:
+                saved_filter = SavedSearchFilter.objects.filter(
+                    pk=saved_filter_id,
+                    organization=organization,
+                    is_shared=True,
+                ).first()
+            if not saved_filter:
+                return Response({"detail": "Saved filter not found."}, status=404)
+            for key, value in saved_filter.filters.items():
+                query_params[key] = value
+        form = GlobalSearchForm(query_params)
         if not form.is_valid():
             return Response({"detail": "Invalid search filters.", "errors": form.errors}, status=400)
         results = build_global_search_results(request.user, form.cleaned_data)

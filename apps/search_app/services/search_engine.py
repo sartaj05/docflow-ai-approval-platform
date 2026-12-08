@@ -1,3 +1,4 @@
+from django.db import connection
 from django.db.models import Q
 
 from apps.accounts.models import User, UserRole
@@ -200,10 +201,9 @@ def apply_date_filters(queryset, date_from=None, date_to=None, field_name="creat
 
 def search_requests(user, query, status=None, risk_level=None, date_from=None, date_to=None, limit=25):
     qs = get_scoped_requests(user)
+    request_id_query = Q()
 
     if query:
-        request_id_query = Q()
-
         cleaned_query = query.strip()
 
         if cleaned_query.upper().startswith("REQ-"):
@@ -213,20 +213,36 @@ def search_requests(user, query, status=None, risk_level=None, date_from=None, d
             except ValueError:
                 request_id_query = Q()
 
-        qs = qs.filter(
-            request_id_query
-            | Q(title__icontains=query)
-            | Q(description__icontains=query)
-            | Q(ai_summary__icontains=query)
-            | Q(ai_category__icontains=query)
-            | Q(risk_notes__icontains=query)
-            | Q(department__name__icontains=query)
-            | Q(organization__name__icontains=query)
-            | Q(created_by__username__icontains=query)
-            | Q(created_by__email__icontains=query)
-            | Q(created_by__full_name__icontains=query)
-            | Q(workflow__name__icontains=query)
-        )
+        if request_id_query.children:
+            qs = qs.filter(request_id_query)
+        elif connection.vendor == "postgresql":
+            from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+
+            vector = (
+                SearchVector("title", weight="A")
+                + SearchVector("description", weight="B")
+                + SearchVector("ai_summary", weight="B")
+                + SearchVector("ai_category", weight="C")
+                + SearchVector("risk_notes", weight="C")
+            )
+            search_query = SearchQuery(query, search_type="websearch")
+            qs = qs.annotate(search_rank=SearchRank(vector, search_query)).filter(
+                search_rank__gt=0
+            ).order_by("-search_rank", "-created_at")
+        else:
+            qs = qs.filter(
+                Q(title__icontains=query)
+                | Q(description__icontains=query)
+                | Q(ai_summary__icontains=query)
+                | Q(ai_category__icontains=query)
+                | Q(risk_notes__icontains=query)
+                | Q(department__name__icontains=query)
+                | Q(organization__name__icontains=query)
+                | Q(created_by__username__icontains=query)
+                | Q(created_by__email__icontains=query)
+                | Q(created_by__full_name__icontains=query)
+                | Q(workflow__name__icontains=query)
+            )
 
     if status:
         qs = qs.filter(status=status)
@@ -236,7 +252,9 @@ def search_requests(user, query, status=None, risk_level=None, date_from=None, d
 
     qs = apply_date_filters(qs, date_from, date_to)
 
-    return qs.order_by("-created_at")[:limit]
+    if connection.vendor != "postgresql" or not query or request_id_query.children:
+        qs = qs.order_by("-created_at")
+    return qs[:limit]
 
 
 def search_users(user, query, date_from=None, date_to=None, limit=25):
