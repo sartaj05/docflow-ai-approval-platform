@@ -112,6 +112,11 @@ class ApprovalWorkflowStep(models.Model):
 
     step_order = models.PositiveIntegerField()
 
+    parallel_group = models.PositiveIntegerField(
+        default=0,
+        help_text="Use the same positive group number to activate steps together. Zero is sequential.",
+    )
+
     role_required = models.CharField(
         max_length=30,
         choices=[
@@ -333,6 +338,8 @@ class ApprovalStep(models.Model):
     )
 
     step_order = models.PositiveIntegerField()
+
+    parallel_group = models.PositiveIntegerField(default=0)
 
     assigned_to = models.ForeignKey(
         settings.AUTH_USER_MODEL,

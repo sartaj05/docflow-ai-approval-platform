@@ -150,6 +150,10 @@
                                             {% if step.is_final_step %}
                                                 <span class="status-badge status-approved">Final Step</span>
                                             {% endif %}
+
+                                            {% if step.parallel_group %}
+                                                <span class="status-badge status-review">Parallel Group {{ step.parallel_group }}</span>
+                                            {% endif %}
                                         </div>
                                     </div>
 

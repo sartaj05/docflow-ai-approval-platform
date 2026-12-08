@@ -785,12 +785,12 @@ def request_submit(request, pk):
     try:
         generate_approval_steps_for_request(document_request)
 
-        current_step = document_request.approval_steps.filter(
+        current_steps = document_request.approval_steps.filter(
             is_current=True,
             status=ApprovalStepStatus.PENDING,
-        ).first()
+        ).order_by("step_order")
 
-        if current_step:
+        for current_step in current_steps:
             notify_approval_assigned(
                 approval_step=current_step,
                 actor=request.user,

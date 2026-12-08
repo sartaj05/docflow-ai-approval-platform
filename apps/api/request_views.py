@@ -252,11 +252,11 @@ class RequestSubmitView(APIView):
             document_request.save(update_fields=["status", "submitted_at", "updated_at"])
             return Response({"detail": str(exc)}, status=400)
 
-        current_step = document_request.approval_steps.filter(
+        current_steps = document_request.approval_steps.filter(
             is_current=True,
             status=ApprovalStepStatus.PENDING,
-        ).first()
-        if current_step:
+        ).order_by("step_order")
+        for current_step in current_steps:
             notify_approval_assigned(approval_step=current_step, actor=request.user)
 
         ApprovalAction.objects.create(

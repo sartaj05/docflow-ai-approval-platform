@@ -8,6 +8,7 @@ from apps.approvals.models import (
     RequestStatus,
 )
 from apps.approvals.services.delegation_engine import resolve_delegated_approver
+from apps.approvals.services.workflow_engine import get_next_stage_steps
 from apps.notifications.services.notification_service import (
     notify_approval_assigned,
     notify_request_approved,
@@ -142,21 +143,33 @@ def approve_current_step(step, user, comment=""):
         new_status=RequestStatus.IN_REVIEW,
     )
 
-    next_step = (
-        document_request.approval_steps
-        .filter(
+    if step.parallel_group:
+        remaining_parallel_steps = document_request.approval_steps.filter(
             status=ApprovalStepStatus.PENDING,
-            step_order__gt=step.step_order,
+            is_current=True,
+            parallel_group=step.parallel_group,
         )
-        .order_by("step_order")
-        .first()
-    )
+        if remaining_parallel_steps.exists():
+            document_request.status = RequestStatus.IN_REVIEW
+            document_request.current_step = step.step_order
+            document_request.save(
+                update_fields=["status", "current_step", "updated_at"]
+            )
+            return {
+                "is_final": False,
+                "next_step": None,
+                "parallel_pending": True,
+            }
 
-    if next_step:
-        activate_next_step(
-            next_step=next_step,
-            actor=user,
-        )
+    next_steps = get_next_stage_steps(document_request, step)
+
+    if next_steps.exists():
+        next_step = next_steps.first()
+        for pending_step in next_steps:
+            activate_next_step(
+                next_step=pending_step,
+                actor=user,
+            )
 
         document_request.status = RequestStatus.IN_REVIEW
         document_request.current_step = next_step.step_order
@@ -171,6 +184,7 @@ def approve_current_step(step, user, comment=""):
         return {
             "is_final": False,
             "next_step": next_step,
+            "parallel_pending": False,
         }
 
     document_request.status = RequestStatus.APPROVED
@@ -203,6 +217,7 @@ def approve_current_step(step, user, comment=""):
     return {
         "is_final": True,
         "next_step": None,
+        "parallel_pending": False,
     }
 
 

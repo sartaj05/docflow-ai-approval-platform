@@ -24,6 +24,7 @@
                     <h5>Step Configuration</h5>
                     <p>Configure approver role, fixed approver, department-based assignment, and SLA timing.</p>
                 </div>
+
             </div>
 
             <form method="post" novalidate>
@@ -46,6 +47,21 @@
                     {% if form.step_order.errors %}
                         <div class="text-danger small mt-1">
                             {{ form.step_order.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Parallel Approval Group</label>
+                    {{ form.parallel_group }}
+
+                    <div class="form-text">
+                        Leave as 0 for sequential approval. Use the same positive number on multiple steps to activate them together.
+                    </div>
+
+                    {% if form.parallel_group.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ form.parallel_group.errors|striptags }}
                         </div>
                     {% endif %}
                 </div>

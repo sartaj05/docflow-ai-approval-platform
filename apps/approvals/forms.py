@@ -224,6 +224,7 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
         model = ApprovalWorkflowStep
         fields = [
             "step_order",
+            "parallel_group",
             "role_required",
             "approver_user",
             "department_based",
@@ -238,6 +239,13 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
                     "class": "form-control",
                     "min": 1,
                     "placeholder": "Example: 1",
+                }
+            ),
+            "parallel_group": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "min": 0,
+                    "placeholder": "0",
                 }
             ),
             "role_required": forms.Select(attrs={"class": "form-select"}),

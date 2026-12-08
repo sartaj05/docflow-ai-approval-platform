@@ -9,6 +9,57 @@ from apps.approvals.models import (
 )
 from apps.approvals.services.policy_engine import get_latest_fixed_approver_from_policy
 from apps.approvals.services.delegation_engine import resolve_delegated_approver
+
+
+def get_active_stage_steps(document_request):
+    """Return the first pending stage, including all steps in its parallel group."""
+
+    first_step = (
+        document_request.approval_steps.filter(status=ApprovalStepStatus.PENDING)
+        .order_by("step_order")
+        .first()
+    )
+    if not first_step:
+        return document_request.approval_steps.none()
+
+    if first_step.parallel_group:
+        return document_request.approval_steps.filter(
+            status=ApprovalStepStatus.PENDING,
+            parallel_group=first_step.parallel_group,
+        ).order_by("step_order")
+
+    return document_request.approval_steps.filter(pk=first_step.pk)
+
+
+def get_next_stage_steps(document_request, completed_step):
+    """Return every pending step in the next sequential or parallel stage."""
+
+    stage_end = completed_step.step_order
+    if completed_step.parallel_group:
+        stage_end = max(
+            document_request.approval_steps.filter(
+                parallel_group=completed_step.parallel_group,
+            ).values_list("step_order", flat=True)
+        )
+
+    next_step = (
+        document_request.approval_steps.filter(
+            status=ApprovalStepStatus.PENDING,
+            step_order__gt=stage_end,
+        )
+        .order_by("step_order")
+        .first()
+    )
+    if not next_step:
+        return document_request.approval_steps.none()
+
+    if next_step.parallel_group:
+        return document_request.approval_steps.filter(
+            status=ApprovalStepStatus.PENDING,
+            parallel_group=next_step.parallel_group,
+        ).order_by("step_order")
+
+    return document_request.approval_steps.filter(pk=next_step.pk)
 def find_assigned_approver(document_request, workflow_step):
     """
     Approver assignment priority:
@@ -128,6 +179,9 @@ def generate_approval_steps_for_request(document_request):
             assigned_user = policy_fixed_approver
 
         is_first_step = index == 0
+        first_parallel_group = workflow_steps.first().parallel_group
+        if first_parallel_group:
+            is_first_step = workflow_step.parallel_group == first_parallel_group
 
         approval_step = ApprovalStep.objects.create(
             request=document_request,
@@ -135,6 +189,7 @@ def generate_approval_steps_for_request(document_request):
             step_order=workflow_step.step_order,
             assigned_to=assigned_user,
             role_required=workflow_step.role_required,
+            parallel_group=workflow_step.parallel_group,
             status=ApprovalStepStatus.PENDING,
             is_current=is_first_step,
             due_at=now + timezone.timedelta(hours=workflow_step.sla_hours),
@@ -142,7 +197,10 @@ def generate_approval_steps_for_request(document_request):
 
         generated_steps.append(approval_step)
 
-    first_step = generated_steps[0]
+    first_step = min(
+        (step for step in generated_steps if step.is_current),
+        key=lambda step: step.step_order,
+    )
 
     document_request.status = RequestStatus.IN_REVIEW
     document_request.current_step = first_step.step_order
