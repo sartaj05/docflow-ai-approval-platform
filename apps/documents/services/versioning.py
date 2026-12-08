@@ -4,7 +4,7 @@ from pathlib import Path
 from django.core.files.base import ContentFile
 from django.db import transaction
 
-from apps.documents.models import DocumentAttachmentVersion
+from apps.documents.models import DocumentAttachmentVersion, ProcessingStatus
 
 
 def get_file_extension(filename):
@@ -125,6 +125,13 @@ def replace_attachment_file(
     attachment.risk_notes = risk_notes or ""
     attachment.processing_error = processing_error or ""
     attachment.ai_processed = ai_processed
+    attachment.ocr_used = False
+    attachment.ocr_confidence = None
+    attachment.ocr_status = "PENDING"
+    attachment.processing_status = ProcessingStatus.QUEUED
+    attachment.processing_started_at = None
+    attachment.processing_finished_at = None
+    attachment.processing_attempts = 0
 
     attachment.save(
         update_fields=[
@@ -140,7 +147,13 @@ def replace_attachment_file(
             "risk_notes",
             "processing_error",
             "ai_processed",
-            "updated_at",
+            "ocr_used",
+            "ocr_confidence",
+            "ocr_status",
+            "processing_status",
+            "processing_started_at",
+            "processing_finished_at",
+            "processing_attempts",
         ]
     )
 
@@ -189,7 +202,11 @@ def rollback_attachment_to_version(
     attachment.risk_level = version.risk_level
     attachment.risk_notes = version.risk_notes
     attachment.processing_error = version.processing_error
-    attachment.ai_processed = version.ai_processed
+    attachment.ai_processed = False
+    attachment.processing_status = ProcessingStatus.QUEUED
+    attachment.processing_started_at = None
+    attachment.processing_finished_at = None
+    attachment.processing_attempts = 0
 
     attachment.save(
         update_fields=[
@@ -211,7 +228,10 @@ def rollback_attachment_to_version(
             "risk_notes",
             "processing_error",
             "ai_processed",
-            "updated_at",
+            "processing_status",
+            "processing_started_at",
+            "processing_finished_at",
+            "processing_attempts",
         ]
     )
 

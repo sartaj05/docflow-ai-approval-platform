@@ -5,6 +5,13 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+class ProcessingStatus(models.TextChoices):
+    QUEUED = "QUEUED", "Queued"
+    PROCESSING = "PROCESSING", "Processing"
+    COMPLETED = "COMPLETED", "Completed"
+    FAILED = "FAILED", "Failed"
+
+
 def document_upload_path(instance, filename):
     request_id = instance.request_id or "draft"
     return f"approval_documents/request_{request_id}/{filename}"
@@ -109,6 +116,19 @@ class DocumentAttachment(models.Model):
     risk_notes = models.TextField(blank=True)
 
     processing_error = models.TextField(blank=True)
+
+    processing_status = models.CharField(
+        max_length=20,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.QUEUED,
+        db_index=True,
+    )
+
+    processing_started_at = models.DateTimeField(blank=True, null=True)
+
+    processing_finished_at = models.DateTimeField(blank=True, null=True)
+
+    processing_attempts = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

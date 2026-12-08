@@ -14,6 +14,7 @@ from apps.documents.services.word_extractor import (
     extract_text_from_doc,
     extract_text_from_docx,
 )
+from apps.documents.tasks import queue_document_processing
 from apps.organizations.models import Organization
 
 
@@ -87,6 +88,17 @@ class ProtectedDocumentDownloadTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    @patch("apps.documents.tasks.process_document_attachment_task.delay")
+    def test_processing_is_queued_without_running_in_request(self, delay):
+        delay.return_value = SimpleNamespace(id="task-123")
+
+        task = queue_document_processing(self.attachment.pk)
+
+        self.assertEqual(task.id, "task-123")
+        self.attachment.refresh_from_db()
+        self.assertEqual(self.attachment.processing_status, "QUEUED")
+        delay.assert_called_once_with(self.attachment.pk)
 
 
 class ImageOCRProcessingTests(TestCase):

@@ -108,6 +108,21 @@
                 </div>
 
                 <div>
+                    <span>Processing Status</span>
+                    <strong>
+                        {% if attachment.processing_status == "COMPLETED" %}
+                            <span class="status-badge status-approved">Completed</span>
+                        {% elif attachment.processing_status == "PROCESSING" %}
+                            <span class="status-badge status-review">Processing</span>
+                        {% elif attachment.processing_status == "FAILED" %}
+                            <span class="status-badge status-rejected">Failed</span>
+                        {% else %}
+                            <span class="status-badge status-draft">Queued</span>
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div>
                     <span>AI Processed</span>
                     <strong>
                         {% if attachment.ai_processed %}

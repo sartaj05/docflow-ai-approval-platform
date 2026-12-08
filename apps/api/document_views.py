@@ -15,8 +15,7 @@ from apps.api.permissions import (
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.models import DocumentAttachment
-from apps.documents.services.ai_processor import process_attachment_with_ai
-from apps.documents.services.document_processor import process_document_file
+from apps.documents.tasks import queue_document_processing
 
 
 class AttachmentUploadInputSerializer(serializers.Serializer):
@@ -66,6 +65,10 @@ class AttachmentSerializer(serializers.ModelSerializer):
             "ocr_confidence",
             "ocr_status",
             "processing_error",
+            "processing_status",
+            "processing_started_at",
+            "processing_finished_at",
+            "processing_attempts",
             "uploaded_by_name",
             "created_at",
             "download_url",
@@ -122,29 +125,7 @@ class RequestAttachmentListView(APIView):
             file_size=uploaded_file.size,
         )
 
-        processing = process_document_file(
-            attachment.file.path,
-            attachment.original_filename,
-        )
-        if isinstance(processing, dict):
-            attachment.extracted_text = processing.get("text", "") or ""
-            attachment.ocr_used = processing.get("ocr_used", False)
-            attachment.ocr_confidence = processing.get("ocr_confidence")
-            attachment.ocr_status = processing.get("ocr_status", "NOT_REQUIRED")
-            attachment.processing_error = processing.get("error", "") or ""
-        else:
-            attachment.extracted_text = processing or ""
-        attachment.save(update_fields=[
-            "extracted_text",
-            "ocr_used",
-            "ocr_confidence",
-            "ocr_status",
-            "processing_error",
-        ])
-
-        ai_result = None
-        if attachment.extracted_text:
-            ai_result = process_attachment_with_ai(attachment=attachment, request=request)
+        task = queue_document_processing(attachment.pk)
 
         create_audit_log(
             request=request,
@@ -156,8 +137,8 @@ class RequestAttachmentListView(APIView):
             extra_data={
                 "request_id": document_request.pk,
                 "file_size": attachment.file_size,
-                "ocr_used": attachment.ocr_used,
-                "ai_processed": bool(ai_result and ai_result.get("success")),
+                "processing_status": attachment.processing_status,
+                "processing_task_id": task.id if task else None,
             },
         )
         attachment.refresh_from_db()

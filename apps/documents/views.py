@@ -18,9 +18,9 @@ from apps.documents.forms import (
     VersionRollbackForm,
 )
 from apps.documents.models import DocumentAttachment, DocumentAttachmentVersion
-from apps.documents.services.ai_processor import process_attachment_with_ai
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.file_helpers import get_file_type
+from apps.documents.tasks import queue_ai_reprocessing, queue_document_processing
 from apps.documents.services.versioning import (
     replace_attachment_file,
     rollback_attachment_to_version,
@@ -31,7 +31,6 @@ from apps.documents.models import (
     DocumentAttachment,
     DocumentAttachmentVersion,
 )
-from apps.documents.services.ai_reprocessor import rerun_ai_for_attachment
 # ==========================================================
 # Permission / scope helpers
 # ==========================================================
@@ -248,8 +247,8 @@ def attachment_upload(request, request_pk):
                 files = form.cleaned_data.get("files", [])
 
             uploaded_count = 0
-            ai_success_count = 0
-            ai_failed_count = 0
+            queued_count = 0
+            queue_failed_count = 0
 
             for uploaded_file in files:
                 attachment = DocumentAttachment.objects.create(
@@ -261,24 +260,15 @@ def attachment_upload(request, request_pk):
                     file_size=uploaded_file.size,
                 )
 
-                extraction_success = extract_text_for_attachment(attachment)
+                task = queue_document_processing(attachment.pk)
 
                 extra_data = {
                     "request_id": document_request.pk,
                     "file_type": attachment.file_type,
                     "file_size": attachment.file_size,
-                    "text_extracted": bool(attachment.extracted_text),
-                    "processing_error": attachment.processing_error,
+                    "processing_status": attachment.processing_status,
+                    "processing_task_id": task.id if task else None,
                 }
-
-                if hasattr(attachment, "ocr_used"):
-                    extra_data["ocr_used"] = attachment.ocr_used
-
-                if hasattr(attachment, "ocr_confidence"):
-                    extra_data["ocr_confidence"] = attachment.ocr_confidence
-
-                if hasattr(attachment, "ocr_status"):
-                    extra_data["ocr_status"] = attachment.ocr_status
 
                 create_audit_log(
                     request=request,
@@ -292,27 +282,18 @@ def attachment_upload(request, request_pk):
 
                 uploaded_count += 1
 
-                if extraction_success and attachment.extracted_text:
-                    ai_result = process_attachment_with_ai(
-                        attachment=attachment,
-                        request=request,
-                    )
-
-                    if ai_result.get("success"):
-                        ai_success_count += 1
-                    else:
-                        ai_failed_count += 1
-
+                if task:
+                    queued_count += 1
                 else:
-                    ai_failed_count += 1
+                    queue_failed_count += 1
 
             success_message = f"{uploaded_count} document(s) uploaded successfully."
 
-            if ai_success_count:
-                success_message += f" AI processed {ai_success_count} document(s)."
+            if queued_count:
+                success_message += f" Processing queued for {queued_count} document(s)."
 
-            if ai_failed_count:
-                success_message += f" AI pending/failed for {ai_failed_count} document(s). Check document detail."
+            if queue_failed_count:
+                success_message += f" Processing could not be queued for {queue_failed_count} document(s). Check document detail."
 
             messages.success(request, success_message)
 
@@ -491,28 +472,11 @@ def attachment_process_ai(request, pk):
         )
         return redirect("documents:attachment_detail", pk=attachment.pk)
 
-    if not attachment.extracted_text:
-        extracted = extract_text_for_attachment(attachment)
-
-        if not extracted:
-            messages.error(
-                request,
-                "No readable text found. AI processing cannot continue.",
-            )
-            return redirect("documents:attachment_detail", pk=attachment.pk)
-
-    result = process_attachment_with_ai(
-        attachment=attachment,
-        request=request,
-    )
-
-    if result.get("success"):
-        messages.success(request, "AI processing completed successfully.")
+    task = queue_document_processing(attachment.pk)
+    if task:
+        messages.success(request, "Document extraction and AI processing queued.")
     else:
-        messages.error(
-            request,
-            f"AI processing failed: {result.get('error')}",
-        )
+        messages.error(request, "Document processing could not be queued. Check document detail.")
 
     return redirect("documents:attachment_detail", pk=attachment.pk)
 
@@ -656,13 +620,7 @@ def attachment_replace(request, pk):
                 change_note=change_note,
             )
 
-            extraction_success = extract_text_for_attachment(attachment)
-
-            if extraction_success and attachment.extracted_text:
-                process_attachment_with_ai(
-                    attachment=attachment,
-                    request=request,
-                )
+            task = queue_document_processing(attachment.pk)
 
             create_audit_log(
                 request=request,
@@ -679,6 +637,7 @@ def attachment_replace(request, pk):
                     "snapshot_version": snapshot.version_number,
                     "new_filename": new_file.name,
                     "change_note": change_note,
+                    "processing_task_id": task.id if task else None,
                     "ocr_used": getattr(attachment, "ocr_used", False),
                     "ocr_confidence": getattr(attachment, "ocr_confidence", None),
                     "ocr_status": getattr(attachment, "ocr_status", ""),
@@ -859,13 +818,7 @@ def attachment_rollback(request, pk, version_pk):
                 reason=reason,
             )
 
-            extraction_success = extract_text_for_attachment(attachment)
-
-            if extraction_success and attachment.extracted_text:
-                process_attachment_with_ai(
-                    attachment=attachment,
-                    request=request,
-                )
+            task = queue_document_processing(attachment.pk)
 
             create_audit_log(
                 request=request,
@@ -881,6 +834,7 @@ def attachment_rollback(request, pk, version_pk):
                     "request_number": document_request.request_number,
                     "rollback_version": version.version_number,
                     "reason": reason,
+                    "processing_task_id": task.id if task else None,
                 },
             )
 
@@ -923,11 +877,7 @@ def attachment_reprocess_ai(request, pk):
         messages.error(request, "You do not have permission to re-run AI for this document.")
         return redirect("documents:attachment_detail", pk=attachment.pk)
 
-    result = rerun_ai_for_attachment(
-        attachment=attachment,
-        request=request,
-        processed_by=request.user,
-    )
+    task = queue_ai_reprocessing(attachment.pk, request.user.pk)
 
     create_audit_log(
         request=request,
@@ -939,19 +889,15 @@ def attachment_reprocess_ai(request, pk):
         extra_data={
             "request_number": document_request.request_number,
             "filename": attachment.original_filename,
-            "success": result.get("success"),
-            "error": result.get("error", ""),
-            "history_id": result["history"].pk if result.get("history") else "",
+            "queued": bool(task),
+            "task_id": task.id if task else "",
         },
     )
 
-    if result.get("success"):
-        messages.success(request, "AI reprocessing completed successfully.")
+    if task:
+        messages.success(request, "AI reprocessing queued successfully.")
     else:
-        messages.error(
-            request,
-            f"AI reprocessing failed: {result.get('error')}",
-        )
+        messages.error(request, "AI reprocessing could not be queued. Check document detail.")
 
     return redirect("documents:attachment_detail", pk=attachment.pk)
 
