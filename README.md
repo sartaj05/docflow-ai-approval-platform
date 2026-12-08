@@ -1,0 +1,109 @@
+# DocFlow AI Approval Platform
+
+DocFlow AI is a Django-based, multi-organization document approval platform. Users submit approval requests with supporting documents, workflows route them to approvers, and the processing pipeline extracts text, analyzes risk, and records an audit trail.
+
+## Architecture
+
+- Django web application and server-rendered UI
+- PostgreSQL for application data
+- Redis for caching and Celery message transport
+- Celery worker and beat services for background document and notification jobs
+- FastAPI service for document analysis and AI-related processing
+- Nginx for the public HTTP entry point and static assets
+
+The production-style Compose stack is defined in [`docker-compose.yml`](docker-compose.yml). The local Django entry point uses `config.settings.dev`; container deployment uses the settings value supplied by `.env`.
+
+## Main capabilities
+
+- Organization, department, user, and role management
+- Approval requests, reusable templates, workflows, policies, branching, delegation, and escalation
+- PDF, image, DOC, and DOCX document processing
+- OCR, extracted text, risk analysis, confidence thresholds, and human review queues
+- Private document downloads, quarantine/scanning hooks, versioning, and duplicate detection
+- Audit logs, notifications, reports, search, webhooks, SSO/SCIM, and API versioning
+- Liveness, readiness, metrics, tracing, and operational health endpoints
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| `apps/` | Django domain applications and services |
+| `config/` | Settings, URL routing, WSGI/ASGI, Celery configuration |
+| `ai_service/` | FastAPI document analysis service |
+| `deploy/` | Container entrypoint and Nginx configuration |
+| `templates/`, `static/` | Server-rendered UI and frontend assets |
+| `.env.example` | Environment variable template |
+| `docx/` | Curated project manuals and handover documents |
+| `docflow_ai_readme_package/` | Detailed Markdown/PDF documentation package |
+
+## Quick start with Docker
+
+Prerequisites: Docker Desktop with Compose support.
+
+```powershell
+Copy-Item .env.example .env
+docker compose config
+docker compose up --build
+```
+
+The web container waits for PostgreSQL, runs migrations, collects static files, and starts Gunicorn automatically. Open `http://localhost/` after the services become healthy.
+
+For a local-only Django run, create a virtual environment, install `requirements.txt`, copy `.env.example` to `.env`, and use the development settings:
+
+```powershell
+py -3.12 -m venv .venv
+\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:DJANGO_SETTINGS_MODULE = "config.settings.dev"
+python manage.py migrate
+python manage.py runserver
+```
+
+Run PostgreSQL, Redis, and the AI service separately when using this local mode. Do not commit `.env` or real credentials.
+
+## Useful endpoints
+
+- Web application: `/`
+- API v1: `/api/v1/`
+- API v2: `/api/v2/`
+- SCIM: `/scim/`
+- Liveness: `/health/live/`
+- Readiness: `/health/ready/`
+- Metrics: `/health/metrics/`
+- AI service health inside Compose: `http://ai_service:8001/health/`
+
+## Validation
+
+```powershell
+python -m compileall -q apps config ai_service
+python manage.py check
+python manage.py check --deploy
+python manage.py makemigrations --check --dry-run
+python manage.py test --noinput
+python -m pip check
+```
+
+The same checks run in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). They require the Python dependencies and PostgreSQL/Redis settings used by the test environment.
+
+## Documentation
+
+- [Project audit](PROJECT_AUDIT.md)
+- [Project status and future scope](PROJECT_STATUS_AND_FUTURE_SCOPE.md)
+- [Documentation index](README_INDEX.md)
+- [User manual](USER_MANUAL.md)
+- [Admin manual](ADMIN_MANUAL.md)
+- [Workflow guide](WORKFLOW_GUIDE.md)
+- [Detailed documentation package](docflow_ai_readme_package/README_03_COMBINED_FULL_PROJECT.md)
+
+## Contribution and commit structure
+
+Keep changes small and independently reviewable. Use one conventional commit per logical update, for example:
+
+```text
+feat(documents): add image OCR processing
+fix(security): protect document downloads
+test(organizations): cover tenant isolation
+docs: update deployment quick start
+```
+
+For security-sensitive changes, add or update regression tests before moving to the next feature.
