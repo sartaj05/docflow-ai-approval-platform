@@ -25,6 +25,7 @@
         }
 
         .print-actions {
+            width: min(210mm, calc(100% - 32px));
             max-width: 210mm;
             margin: 16px auto;
             display: flex;
@@ -51,7 +52,8 @@
         }
 
         .page {
-            width: 210mm;
+            width: min(210mm, calc(100% - 32px));
+            max-width: 100%;
             min-height: 297mm;
             margin: 0 auto 18px;
             background: #ffffff;
@@ -206,6 +208,55 @@
             display: flex;
             justify-content: space-between;
             gap: 20px;
+        }
+
+        @media screen and (max-width: 768px) {
+            .print-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .print-actions a,
+            .print-actions button {
+                width: 100%;
+                text-align: center;
+            }
+
+            .page {
+                min-height: auto;
+                padding: 16px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .print-meta {
+                text-align: left;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .info-item:nth-child(odd) {
+                border-right: 0;
+            }
+
+            .footer {
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            table {
+                table-layout: fixed;
+            }
+
+            th,
+            td {
+                overflow-wrap: anywhere;
+            }
         }
 
         @media print {
