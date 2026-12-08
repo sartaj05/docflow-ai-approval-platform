@@ -6,6 +6,7 @@ from apps.approvals.models import (
     ApprovalWorkflow,
     ApprovalWorkflowStep,
     DocumentRequest,
+    RequestTemplate,
     RequestCategory,
     RequestDiscussionComment,
     RequestPriority,
@@ -16,9 +17,17 @@ from apps.approvals.models import ApprovalDelegation
 from decimal import Decimal
 from django import forms
 class DocumentRequestForm(forms.ModelForm):
+    template = forms.ModelChoiceField(
+        required=False,
+        queryset=RequestTemplate.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+        help_text="Optional template to prefill this draft.",
+    )
+
     class Meta:
         model = DocumentRequest
         fields = [
+            "template",
             "department",
             "workflow",
             "title",
@@ -53,6 +62,9 @@ class DocumentRequestForm(forms.ModelForm):
         self.organization = organization
 
         if organization:
+            self.fields["template"].queryset = organization.request_templates.filter(
+                is_active=True
+            ).order_by("name")
             self.fields["department"].queryset = (
                 organization.departments.filter(is_active=True).order_by("name")
             )
@@ -61,6 +73,7 @@ class DocumentRequestForm(forms.ModelForm):
                 organization.approval_workflows.filter(is_active=True).order_by("name")
             )
         else:
+            self.fields["template"].queryset = self.fields["template"].queryset.none()
             self.fields["department"].queryset = self.fields["department"].queryset.none()
             self.fields["workflow"].queryset = self.fields["workflow"].queryset.none()
 

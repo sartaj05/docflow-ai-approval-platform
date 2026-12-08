@@ -1,6 +1,11 @@
 from rest_framework import serializers
 
-from apps.approvals.models import ApprovalWorkflow, ApprovalWorkflowStep, DocumentRequest
+from apps.approvals.models import (
+    ApprovalWorkflow,
+    ApprovalWorkflowStep,
+    DocumentRequest,
+    RequestTemplate,
+)
 from apps.departments.models import Department
 from apps.api.permissions import get_user_organization
 
@@ -155,3 +160,49 @@ class RequestWriteSerializer(serializers.ModelSerializer):
         if not value:
             raise serializers.ValidationError("A title is required.")
         return value
+
+
+class RequestTemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RequestTemplate
+        fields = [
+            "id",
+            "name",
+            "title",
+            "category",
+            "priority",
+            "description",
+            "department",
+            "workflow",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        organization = get_user_organization(request.user) if request else None
+        if organization:
+            self.fields["department"].queryset = Department.objects.filter(
+                organization=organization,
+                is_active=True,
+            )
+            self.fields["workflow"].queryset = ApprovalWorkflow.objects.filter(
+                organization=organization,
+                is_active=True,
+            )
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        organization = get_user_organization(request.user) if request else None
+        department = attrs.get("department")
+        workflow = attrs.get("workflow")
+        if department and organization and department.organization_id != organization.id:
+            raise serializers.ValidationError({"department": "Invalid department selected."})
+        if workflow and organization and workflow.organization_id != organization.id:
+            raise serializers.ValidationError({"workflow": "Invalid workflow selected."})
+        if workflow and not workflow.steps.exists():
+            raise serializers.ValidationError({"workflow": "Selected workflow has no steps."})
+        return attrs

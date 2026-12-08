@@ -35,6 +35,7 @@ from apps.approvals.models import (
     RequestDiscussionAttachment,
     RequestDiscussionComment,
     RequestPriority,
+    RequestTemplate,
     RequestStatus,
     RiskLevel,
     RequestWatcher,
@@ -407,8 +408,26 @@ def request_create(request):
         messages.error(request, "Organization not found.")
         return redirect("dashboard:home")
 
+    initial = {}
+    if request.method == "GET" and request.GET.get("template"):
+        template = organization.request_templates.filter(
+            pk=request.GET.get("template"),
+            is_active=True,
+        ).first()
+        if template:
+            initial = {
+                "template": template.pk,
+                "department": template.department_id,
+                "workflow": template.workflow_id,
+                "title": template.title,
+                "category": template.category,
+                "priority": template.priority,
+                "description": template.description,
+            }
+
     form = DocumentRequestForm(
         request.POST or None,
+        initial=initial,
         organization=organization,
     )
 

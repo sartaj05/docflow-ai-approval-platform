@@ -10,6 +10,7 @@ from apps.approvals.models import (
     RequestCategory,
     RequestPriority,
     RequestStatus,
+    RequestTemplate,
     RiskLevel,
 )
 from apps.approvals.services.action_engine import approve_current_step
@@ -212,3 +213,22 @@ class PolicySimulationTests(TestCase):
         self.assertFalse(
             self.organization.document_requests.exists()
         )
+
+
+class RequestTemplateTests(TestCase):
+    def test_template_stores_reusable_request_defaults(self):
+        organization = Organization.objects.create(
+            name="Template Org",
+            email="templates@example.com",
+        )
+        template = RequestTemplate.objects.create(
+            organization=organization,
+            name="Vendor Payment",
+            title="Vendor payment request",
+            category=RequestCategory.VENDOR_PAYMENT,
+            priority=RequestPriority.HIGH,
+            description="Use this template for recurring vendor payments.",
+        )
+
+        self.assertEqual(template.category, RequestCategory.VENDOR_PAYMENT)
+        self.assertTrue(template.is_active)

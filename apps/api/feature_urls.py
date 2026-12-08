@@ -2,6 +2,11 @@ from django.urls import path
 
 from apps.api.audit_feed_view import AuditFeedView
 from apps.api.audit_export_view import AuditExportView
+from apps.api.template_views import (
+    RequestTemplateDetailView,
+    RequestTemplateListView,
+    RequestTemplateUseView,
+)
 from apps.api.certificate_download_view import RequestCertificateDownloadAPIView
 from apps.api.certificate_metadata_view import RequestCertificateMetadataAPIView
 from apps.api.delegation_candidates_view import DelegationCandidatesAPIView
@@ -36,6 +41,9 @@ urlpatterns = [
     path("search/suggestions/", RequestSearchSuggestionsView.as_view(), name="request-search-suggestions"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
+    path("templates/", RequestTemplateListView.as_view(), name="request-template-list"),
+    path("templates/<int:pk>/", RequestTemplateDetailView.as_view(), name="request-template-detail"),
+    path("templates/<int:pk>/use/", RequestTemplateUseView.as_view(), name="request-template-use"),
     path("requests/<int:pk>/audit/", RequestAuditHistoryView.as_view(), name="request-audit-history"),
     path("requests/<int:pk>/discussion/", RequestDiscussionListView.as_view(), name="request-discussion-list"),
     path("requests/<int:pk>/discussion/comments/", RequestDiscussionCreateView.as_view(), name="request-discussion-create"),

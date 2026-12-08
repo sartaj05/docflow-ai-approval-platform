@@ -105,6 +105,62 @@ class ApprovalWorkflow(models.Model):
         return self.steps.count()
 
 
+class RequestTemplate(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="request_templates",
+    )
+    name = models.CharField(max_length=150)
+    title = models.CharField(max_length=255)
+    category = models.CharField(
+        max_length=40,
+        choices=RequestCategory.choices,
+        default=RequestCategory.GENERAL,
+    )
+    priority = models.CharField(
+        max_length=20,
+        choices=RequestPriority.choices,
+        default=RequestPriority.MEDIUM,
+    )
+    description = models.TextField(blank=True)
+    department = models.ForeignKey(
+        "departments.Department",
+        on_delete=models.SET_NULL,
+        related_name="request_templates",
+        blank=True,
+        null=True,
+    )
+    workflow = models.ForeignKey(
+        ApprovalWorkflow,
+        on_delete=models.SET_NULL,
+        related_name="request_templates",
+        blank=True,
+        null=True,
+    )
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_request_templates",
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = ["organization", "name"]
+        indexes = [
+            models.Index(fields=["organization", "is_active"]),
+            models.Index(fields=["organization", "category"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} - {self.organization.name}"
+
+
 class ApprovalWorkflowStep(models.Model):
     workflow = models.ForeignKey(
         ApprovalWorkflow,

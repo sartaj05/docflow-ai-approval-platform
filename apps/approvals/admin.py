@@ -12,6 +12,7 @@ from apps.approvals.models import (
     DocumentRequest,
     RequestDiscussionAttachment,
     RequestDiscussionComment,
+    RequestTemplate,
 )
 from apps.approvals.models import RequestWatcher
 
@@ -24,6 +25,7 @@ class ApprovalWorkflowStepInline(admin.TabularInline):
         "parallel_group",
         "role_required",
         "approver_user",
+        "fallback_approver",
         "department_based",
         "sla_hours",
         "reminder_before_hours",
@@ -32,7 +34,17 @@ class ApprovalWorkflowStepInline(admin.TabularInline):
 
     autocomplete_fields = [
         "approver_user",
+        "fallback_approver",
     ]
+
+
+@admin.register(RequestTemplate)
+class RequestTemplateAdmin(admin.ModelAdmin):
+    list_display = ["name", "organization", "category", "priority", "workflow", "is_active", "created_at"]
+    list_filter = ["organization", "category", "priority", "is_active"]
+    search_fields = ["name", "title", "description", "organization__name"]
+    autocomplete_fields = ["organization", "department", "workflow", "created_by"]
+    readonly_fields = ["created_at", "updated_at"]
 
 
 @admin.register(ApprovalWorkflow)
