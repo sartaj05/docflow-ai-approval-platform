@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from django.conf import settings
 from django.db import models
 
@@ -56,6 +59,10 @@ class AuditLog(models.Model):
 
     extra_data = models.JSONField(default=dict, blank=True)
 
+    previous_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
+
+    event_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -71,3 +78,59 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.get_action_display()} - {self.model_name} - {self.created_at}"
+
+    def hash_payload(self):
+        return {
+            "organization_id": self.organization_id,
+            "user_id": self.user_id,
+            "action": self.action,
+            "model_name": self.model_name,
+            "object_id": self.object_id,
+            "message": self.message,
+            "ip_address": self.ip_address,
+            "user_agent": self.user_agent,
+            "extra_data": self.extra_data,
+            "previous_hash": self.previous_hash,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+    def calculate_hash(self):
+        canonical = json.dumps(
+            self.hash_payload(),
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        ).encode("utf-8")
+        return hashlib.sha256(canonical).hexdigest()
+
+    def save(self, *args, **kwargs):
+        is_new = self._state.adding
+        if is_new and not self.previous_hash:
+            previous = (
+                type(self).objects.filter(organization_id=self.organization_id)
+                .exclude(event_hash="")
+                .order_by("-created_at", "-pk")
+                .first()
+            )
+            self.previous_hash = previous.event_hash if previous else ""
+        super().save(*args, **kwargs)
+        if is_new and not self.event_hash:
+            self.event_hash = self.calculate_hash()
+            super().save(update_fields=["event_hash"])
+
+
+def verify_audit_chain(queryset):
+    """Return the first broken entry, or None when the chain is intact."""
+
+    previous_hash = ""
+    previous_organization = object()
+    for entry in queryset.order_by("organization_id", "created_at", "pk"):
+        if entry.organization_id != previous_organization:
+            previous_hash = ""
+            previous_organization = entry.organization_id
+        if not entry.event_hash or entry.previous_hash != previous_hash:
+            return entry
+        if entry.calculate_hash() != entry.event_hash:
+            return entry
+        previous_hash = entry.event_hash
+    return None

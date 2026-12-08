@@ -1,3 +1,5 @@
+from django.db import transaction
+
 from apps.audit.models import AuditLog
 
 
@@ -52,14 +54,26 @@ def create_audit_log(
     if request and not organization:
         organization = get_user_organization(user)
 
-    return AuditLog.objects.create(
-        organization=organization,
-        user=user,
-        action=action,
-        model_name=model_name,
-        object_id=str(object_id) if object_id else "",
-        message=message,
-        ip_address=get_client_ip(request),
-        user_agent=get_user_agent(request),
-        extra_data=extra_data or {},
-    )
+    organization_id = organization.pk if organization else None
+    with transaction.atomic():
+        if organization_id:
+            type(organization).objects.select_for_update().get(pk=organization_id)
+        previous = (
+            AuditLog.objects.select_for_update()
+            .filter(organization_id=organization_id)
+            .exclude(event_hash="")
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        return AuditLog.objects.create(
+            organization=organization,
+            user=user,
+            action=action,
+            model_name=model_name,
+            object_id=str(object_id) if object_id else "",
+            message=message,
+            ip_address=get_client_ip(request),
+            user_agent=get_user_agent(request),
+            extra_data=extra_data or {},
+            previous_hash=previous.event_hash if previous else "",
+        )

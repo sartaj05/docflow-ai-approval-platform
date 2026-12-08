@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.api.audit_feed_view import AuditFeedView
+from apps.api.audit_export_view import AuditExportView
 from apps.api.certificate_download_view import RequestCertificateDownloadAPIView
 from apps.api.certificate_metadata_view import RequestCertificateMetadataAPIView
 from apps.api.delegation_candidates_view import DelegationCandidatesAPIView
@@ -34,6 +35,7 @@ urlpatterns = [
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),
     path("search/suggestions/", RequestSearchSuggestionsView.as_view(), name="request-search-suggestions"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
+    path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("requests/<int:pk>/audit/", RequestAuditHistoryView.as_view(), name="request-audit-history"),
     path("requests/<int:pk>/discussion/", RequestDiscussionListView.as_view(), name="request-discussion-list"),
     path("requests/<int:pk>/discussion/comments/", RequestDiscussionCreateView.as_view(), name="request-discussion-create"),

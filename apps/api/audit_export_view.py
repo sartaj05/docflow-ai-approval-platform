@@ -1,0 +1,66 @@
+import csv
+
+from django.http import HttpResponse
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import UserRole
+from apps.api.audit_feed_view import audit_queryset
+from apps.api.permissions import HasActiveWorkspace
+from apps.audit.models import verify_audit_chain
+
+
+class AuditExportView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        if not request.user.is_superuser and getattr(
+            getattr(request.user, "profile", None), "role", None
+        ) not in {UserRole.ORG_ADMIN, UserRole.AUDITOR}:
+            return Response({"detail": "You do not have access to audit logs."}, status=403)
+
+        logs = audit_queryset(request.user).order_by("organization_id", "created_at", "pk")
+        broken = verify_audit_chain(logs)
+        if broken:
+            return Response(
+                {
+                    "detail": "Audit chain verification failed.",
+                    "audit_log_id": broken.pk,
+                },
+                status=409,
+            )
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="audit-logs.csv"'
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "id",
+                "organization_id",
+                "user_id",
+                "action",
+                "model_name",
+                "object_id",
+                "message",
+                "created_at",
+                "previous_hash",
+                "event_hash",
+            ]
+        )
+        for item in logs:
+            writer.writerow(
+                [
+                    item.pk,
+                    item.organization_id,
+                    item.user_id,
+                    item.action,
+                    item.model_name,
+                    item.object_id,
+                    item.message,
+                    item.created_at.isoformat(),
+                    item.previous_hash,
+                    item.event_hash,
+                ]
+            )
+        return response
