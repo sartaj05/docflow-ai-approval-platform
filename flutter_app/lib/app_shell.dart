@@ -5,6 +5,8 @@ import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/documents/data/documents_repository.dart';
 import 'features/documents/presentation/documents_page.dart';
+import 'features/notifications/data/notifications_repository.dart';
+import 'features/notifications/presentation/notifications_page.dart';
 import 'features/requests/data/requests_repository.dart';
 import 'features/requests/presentation/requests_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
@@ -18,6 +20,7 @@ class AppShell extends StatefulWidget {
     this.currentUserId,
     this.approvalsRepository,
     this.documentsRepository,
+    this.notificationsRepository,
   });
 
   final String? displayName;
@@ -26,6 +29,7 @@ class AppShell extends StatefulWidget {
   final int? currentUserId;
   final ApprovalsRepository? approvalsRepository;
   final DocumentsRepository? documentsRepository;
+  final NotificationsRepository? notificationsRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -240,6 +244,18 @@ class _AppShellState extends State<AppShell> {
           documentsRepository: documentsRepository,
           currentUserId: widget.currentUserId,
         ),
+      );
+    }
+    final notificationsRepository = widget.notificationsRepository;
+    if (notificationsRepository != null) {
+      final moreIndex = destinations.indexWhere(
+        (destination) => destination.label == 'More',
+      );
+      destinations[moreIndex] = _Destination(
+        label: 'Notifications',
+        icon: Icons.notifications_none_outlined,
+        selectedIcon: Icons.notifications,
+        page: NotificationsPage(repository: notificationsRepository),
       );
     }
     return destinations;

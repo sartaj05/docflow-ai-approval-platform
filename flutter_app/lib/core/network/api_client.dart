@@ -169,6 +169,81 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchNotifications({
+    required String token,
+    String status = 'all',
+    String? notificationType,
+    int page = 1,
+  }) async {
+    final queryParameters = <String, String>{'status': status, 'page': '$page'};
+    _addQueryParameter(queryParameters, 'notification_type', notificationType);
+
+    final response = await _client.get(
+      _endpoint('notifications/', queryParameters: queryParameters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchNotificationUpdates({
+    required String token,
+    DateTime? since,
+  }) async {
+    final queryParameters = <String, String>{};
+    if (since != null) {
+      queryParameters['since'] = since.toUtc().toIso8601String();
+    }
+
+    final response = await _client.get(
+      _endpoint('notifications/updates/', queryParameters: queryParameters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> markNotificationRead({
+    required String token,
+    required int notificationId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('notifications/$notificationId/read/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> markAllNotificationsRead(String token) async {
+    final response = await _client.post(
+      _endpoint('notifications/read-all/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchNotificationPreferences(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('notifications/preferences/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateNotificationPreferences({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('notifications/preferences/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchAttachments({
     required String token,
     required int requestId,

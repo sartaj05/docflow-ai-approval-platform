@@ -19,7 +19,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 | Workflows and departments | `GET workflows/`, `GET departments/` | After request flow |
 | Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Inbox and single-step actions implemented in the current approvals commit; bulk actions next |
 | Documents | Attachments, secure download, OCR/AI processing, virus scan status | Selector, upload, status, and secure save implemented in the current documents commit; versions next |
-| Notifications | Notification list, updates, read state, preferences | Notifications stage |
+| Notifications | Notification list (`status` and `notification_type` filters), updates polling, read state, preferences | Center, unread count, live polling refresh, read actions, and preference controls implemented in the current notifications commit |
 | Reports | Summary, analytics CSV, request CSV, risk and department exports | Reports stage |
 | Search and saved filters | Search, suggestions, saved filters | Search stage |
 | Audit and activity | Timeline, audit logs, audit export | Audit stage |
@@ -34,8 +34,8 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 3. `feat(flutter-requests): add request list and detail flow` — completed.
 4. `feat(flutter-requests): add request creation and lifecycle actions` — completed.
 5. `feat(flutter-approvals): add approval inbox actions` — completed.
-6. `feat(flutter-documents): add attachment upload and processing state` — current stage.
-7. `feat(flutter-notifications): add notification center and preferences` — next.
+6. `feat(flutter-documents): add attachment upload and processing state` — completed.
+7. `feat(flutter-notifications): add notification center and preferences` — current stage.
 8. `feat(flutter-reports): add analytics and export actions`.
 9. `feat(flutter-admin): add workflows, policies, departments, and settings`.
 
