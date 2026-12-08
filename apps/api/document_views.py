@@ -16,6 +16,7 @@ from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.models import (
     DocumentAttachment,
+    VirusScanStatus,
     calculate_file_sha256,
     validate_document_file_for_organization,
 )
@@ -65,6 +66,9 @@ class AttachmentSerializer(serializers.ModelSerializer):
             "processing_started_at",
             "processing_finished_at",
             "processing_attempts",
+            "virus_scan_status",
+            "virus_scan_message",
+            "virus_scanned_at",
             "uploaded_by_name",
             "created_at",
             "download_url",
@@ -168,6 +172,8 @@ class AttachmentDownloadView(APIView):
         )
         if not attachment or not scoped_requests(request.user).filter(pk=attachment.request_id).exists():
             return Response({"detail": "Not found."}, status=404)
+        if attachment.virus_scan_status == VirusScanStatus.INFECTED:
+            return Response({"detail": "This document is quarantined."}, status=423)
 
         create_audit_log(
             request=request,

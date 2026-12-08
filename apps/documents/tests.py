@@ -8,9 +8,10 @@ from django.urls import reverse
 
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
-from apps.documents.models import DocumentAttachment
+from apps.documents.models import DocumentAttachment, VirusScanStatus
 from apps.documents.forms import DocumentAttachmentUploadForm, DocumentReplaceForm
 from apps.documents.services.document_processor import process_document_file
+from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
 from apps.documents.services.word_extractor import (
     extract_text_from_doc,
     extract_text_from_docx,
@@ -217,3 +218,37 @@ class DocumentUploadValidationTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn("Unsupported file type", str(form.errors))
+
+
+@override_settings(CLAMAV_ENABLED=True)
+class AntivirusScanTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="Antivirus Org",
+            email="antivirus@example.com",
+        )
+        self.request = DocumentRequest.objects.create(
+            organization=self.organization,
+            title="Scan request",
+        )
+        self.attachment = DocumentAttachment.objects.create(
+            request=self.request,
+            file=SimpleUploadedFile("scan.pdf", b"%PDF-test"),
+            original_filename="scan.pdf",
+            file_type="pdf",
+            file_size=9,
+        )
+
+    @patch("apps.documents.services.antivirus.subprocess.run")
+    def test_infected_file_is_quarantined(self, run):
+        run.return_value = SimpleNamespace(
+            returncode=1,
+            stdout="scan.pdf: Malware FOUND",
+            stderr="",
+        )
+
+        with self.assertRaises(MalwareDetectedError):
+            scan_attachment(self.attachment)
+
+        self.attachment.refresh_from_db()
+        self.assertEqual(self.attachment.virus_scan_status, VirusScanStatus.INFECTED)

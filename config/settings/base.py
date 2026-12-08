@@ -393,6 +393,10 @@ AI_SERVICE_TIMEOUT = config(
     cast=int,
 )
 
+CLAMAV_ENABLED = config("CLAMAV_ENABLED", default=False, cast=bool)
+CLAMAV_COMMAND = config("CLAMAV_COMMAND", default="clamscan --no-summary")
+CLAMAV_TIMEOUT = config("CLAMAV_TIMEOUT", default=60, cast=int)
+
 
 # ==============================
 # EMAIL

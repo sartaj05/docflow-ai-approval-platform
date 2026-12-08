@@ -20,6 +20,7 @@ from apps.documents.forms import (
 from apps.documents.models import (
     DocumentAttachment,
     DocumentAttachmentVersion,
+    VirusScanStatus,
     calculate_file_sha256,
 )
 from apps.documents.services.document_processor import process_document_file
@@ -376,6 +377,8 @@ def attachment_download(request, pk):
 
     if not attachment.file:
         raise Http404("The requested document is not available.")
+    if attachment.virus_scan_status == VirusScanStatus.INFECTED:
+        raise Http404("The requested document is quarantined.")
 
     create_audit_log(
         request=request,

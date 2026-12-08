@@ -13,6 +13,14 @@ class ProcessingStatus(models.TextChoices):
     FAILED = "FAILED", "Failed"
 
 
+class VirusScanStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    SCANNING = "SCANNING", "Scanning"
+    CLEAN = "CLEAN", "Clean"
+    INFECTED = "INFECTED", "Infected"
+    ERROR = "ERROR", "Scan Error"
+
+
 def document_upload_path(instance, filename):
     request_id = instance.request_id or "draft"
     return f"approval_documents/request_{request_id}/{filename}"
@@ -177,6 +185,17 @@ class DocumentAttachment(models.Model):
     processing_finished_at = models.DateTimeField(blank=True, null=True)
 
     processing_attempts = models.PositiveIntegerField(default=0)
+
+    virus_scan_status = models.CharField(
+        max_length=20,
+        choices=VirusScanStatus.choices,
+        default=VirusScanStatus.PENDING,
+        db_index=True,
+    )
+
+    virus_scan_message = models.TextField(blank=True)
+
+    virus_scanned_at = models.DateTimeField(blank=True, null=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

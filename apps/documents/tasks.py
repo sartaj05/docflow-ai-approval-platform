@@ -5,10 +5,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.documents.models import DocumentAttachment, ProcessingStatus
+from apps.documents.models import DocumentAttachment, ProcessingStatus, VirusScanStatus
 from apps.documents.services.ai_processor import process_attachment_with_ai
 from apps.documents.services.ai_reprocessor import rerun_ai_for_attachment
 from apps.documents.services.document_processor import process_document_file
+from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,17 @@ def process_document_attachment_task(self, attachment_id):
         }
 
     try:
+        try:
+            scan_attachment(attachment)
+        except MalwareDetectedError as exc:
+            _mark_processing_failed(attachment, f"Quarantined: {exc}")
+            return {
+                "success": False,
+                "attachment_id": attachment.pk,
+                "quarantined": True,
+                "error": str(exc),
+            }
+
         processing = process_document_file(
             file_path=attachment.file.path,
             filename=attachment.original_filename,
