@@ -66,6 +66,19 @@
                     {% endif %}
                 </div>
 
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="id_ocr_language">OCR language</label>
+                        {{ form.ocr_language }}
+                        <div class="form-text">{{ form.ocr_language.help_text }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="id_translation_language">Translation</label>
+                        {{ form.translation_language }}
+                        <div class="form-text">{{ form.translation_language.help_text }}</div>
+                    </div>
+                </div>
+
                 <div class="d-flex gap-2 flex-wrap">
                     <button type="submit" class="btn btn-primary">
                         Upload Documents

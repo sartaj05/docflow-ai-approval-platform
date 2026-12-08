@@ -52,7 +52,14 @@ def calculate_average_confidence(confidences):
     return round(sum(valid_scores) / len(valid_scores), 2)
 
 
-def extract_text_from_image(image_path):
+def get_ocr_language(language=None):
+    supported = set(getattr(settings, "OCR_SUPPORTED_LANGUAGES", ["eng"]))
+    candidate = (language or getattr(settings, "OCR_LANGUAGE", "eng")).strip()
+    selected = [part for part in candidate.split("+") if part in supported]
+    return "+".join(selected) or getattr(settings, "OCR_LANGUAGE", "eng")
+
+
+def extract_text_from_image(image_path, language=None):
     pytesseract = configure_tesseract()
 
     if not pytesseract:
@@ -68,7 +75,7 @@ def extract_text_from_image(image_path):
 
         data = pytesseract.image_to_data(
             image,
-            lang=getattr(settings, "OCR_LANGUAGE", "eng"),
+            lang=get_ocr_language(language),
             output_type=pytesseract.Output.DICT,
         )
 
@@ -101,7 +108,7 @@ def extract_text_from_image(image_path):
         }
 
 
-def extract_text_from_scanned_pdf(pdf_path):
+def extract_text_from_scanned_pdf(pdf_path, language=None):
     try:
         from pdf2image import convert_from_path
     except Exception as exc:
@@ -144,7 +151,7 @@ def extract_text_from_scanned_pdf(pdf_path):
         for page in pages:
             data = pytesseract.image_to_data(
                 page,
-                lang=getattr(settings, "OCR_LANGUAGE", "eng"),
+                lang=get_ocr_language(language),
                 output_type=pytesseract.Output.DICT,
             )
 
@@ -182,7 +189,7 @@ def extract_text_from_scanned_pdf(pdf_path):
         }
 
 
-def run_ocr_for_file(file_path, file_type):
+def run_ocr_for_file(file_path, file_type, language=None):
     if not getattr(settings, "OCR_ENABLED", True):
         return {
             "success": False,
@@ -195,10 +202,10 @@ def run_ocr_for_file(file_path, file_type):
     file_path = str(file_path)
 
     if file_type in ["jpg", "jpeg", "png"]:
-        return extract_text_from_image(file_path)
+        return extract_text_from_image(file_path, language=language)
 
     if file_type == "pdf":
-        return extract_text_from_scanned_pdf(file_path)
+        return extract_text_from_scanned_pdf(file_path, language=language)
 
     return {
         "success": False,

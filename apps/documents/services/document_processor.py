@@ -9,7 +9,7 @@ def get_file_type(filename):
     return Path(filename).suffix.lower().replace(".", "")
 
 
-def process_document_file(file_path, filename):
+def process_document_file(file_path, filename, language=None):
     file_type = get_file_type(filename)
 
     if file_type == "pdf":
@@ -19,6 +19,7 @@ def process_document_file(file_path, filename):
         ocr_result = run_ocr_for_file(
             file_path=file_path,
             file_type=file_type,
+            language=language,
         )
 
         if ocr_result["success"]:

@@ -28,6 +28,12 @@ class AIReviewStatus(models.TextChoices):
     REJECTED = "REJECTED", "Rejected by Reviewer"
 
 
+class TranslationStatus(models.TextChoices):
+    NOT_REQUESTED = "NOT_REQUESTED", "Not Requested"
+    COMPLETED = "COMPLETED", "Completed"
+    FAILED = "FAILED", "Failed"
+
+
 def document_upload_path(instance, filename):
     request_id = instance.request_id or "draft"
     return f"approval_documents/request_{request_id}/{filename}"
@@ -204,6 +210,20 @@ class DocumentAttachment(models.Model):
 
     ai_extracted_data = models.JSONField(default=dict, blank=True)
     ocr_used = models.BooleanField(default=False)
+
+    ocr_language = models.CharField(max_length=100, blank=True, default="")
+
+    translation_language = models.CharField(max_length=20, blank=True, default="")
+
+    translated_text = models.TextField(blank=True)
+
+    translation_status = models.CharField(
+        max_length=20,
+        choices=TranslationStatus.choices,
+        default=TranslationStatus.NOT_REQUESTED,
+    )
+
+    translation_error = models.TextField(blank=True)
 
     ocr_confidence = models.FloatField(
         blank=True,

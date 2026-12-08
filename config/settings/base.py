@@ -567,6 +567,21 @@ OCR_LANGUAGE = config(
     default="eng",
 )
 
+OCR_SUPPORTED_LANGUAGES = config(
+    "OCR_SUPPORTED_LANGUAGES",
+    default="eng,hin,spa,fra,deu",
+    cast=Csv(),
+)
+
+TRANSLATION_ENABLED = config("TRANSLATION_ENABLED", default=False, cast=bool)
+TRANSLATION_SERVICE_URL = config("TRANSLATION_SERVICE_URL", default="")
+TRANSLATION_TIMEOUT = config("TRANSLATION_TIMEOUT", default=20, cast=int)
+TRANSLATION_SUPPORTED_LANGUAGES = config(
+    "TRANSLATION_SUPPORTED_LANGUAGES",
+    default="en,hi,es,fr,de",
+    cast=Csv(),
+)
+
 OCR_MIN_CONFIDENCE = config(
     "OCR_MIN_CONFIDENCE",
     default=60,

@@ -28,6 +28,21 @@ from apps.documents.tasks import queue_document_processing
 
 class AttachmentUploadInputSerializer(serializers.Serializer):
     file = serializers.FileField()
+    ocr_language = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    translation_language = serializers.CharField(required=False, allow_blank=True, max_length=20)
+
+    def validate_ocr_language(self, value):
+        supported = set(getattr(settings, "OCR_SUPPORTED_LANGUAGES", ["eng"]))
+        parts = [part for part in value.split("+") if part]
+        if parts and not all(part in supported for part in parts):
+            raise serializers.ValidationError("One or more OCR languages are not supported.")
+        return value
+
+    def validate_translation_language(self, value):
+        supported = set(getattr(settings, "TRANSLATION_SUPPORTED_LANGUAGES", ["en"]))
+        if value and value not in supported:
+            raise serializers.ValidationError("Translation language is not supported.")
+        return value
 
     def validate_file(self, uploaded_file):
         organization = get_user_organization(self.context["request"].user)
@@ -69,8 +84,13 @@ class AttachmentSerializer(serializers.ModelSerializer):
             "risk_level",
             "risk_notes",
             "ocr_used",
+            "ocr_language",
             "ocr_confidence",
             "ocr_status",
+            "translation_language",
+            "translated_text",
+            "translation_status",
+            "translation_error",
             "processing_error",
             "processing_status",
             "processing_started_at",
@@ -140,6 +160,8 @@ class RequestAttachmentListView(APIView):
             )
         attachment = DocumentAttachment.objects.create(
             request=document_request,
+            ocr_language=serializer.validated_data.get("ocr_language", ""),
+            translation_language=serializer.validated_data.get("translation_language", ""),
             uploaded_by=request.user,
             file=uploaded_file,
             original_filename=os.path.basename(uploaded_file.name),
@@ -202,6 +224,17 @@ class BulkAttachmentUploadView(APIView):
             )[:150],
             created_by=request.user,
         )
+        ocr_language = request.data.get("ocr_language", "")
+        translation_language = request.data.get("translation_language", "")
+        language_serializer = AttachmentUploadInputSerializer(
+            data={
+                "file": uploaded_files[0],
+                "ocr_language": ocr_language,
+                "translation_language": translation_language,
+            },
+            context={"request": request},
+        )
+        language_serializer.is_valid(raise_exception=True)
         created = []
         errors = []
         seen_hashes = set(document_request.attachments.values_list("file_sha256", flat=True))
@@ -217,6 +250,8 @@ class BulkAttachmentUploadView(APIView):
                 attachment = DocumentAttachment.objects.create(
                     request=document_request,
                     bundle=bundle,
+                    ocr_language=ocr_language,
+                    translation_language=translation_language,
                     uploaded_by=request.user,
                     file=uploaded_file,
                     original_filename=os.path.basename(uploaded_file.name),

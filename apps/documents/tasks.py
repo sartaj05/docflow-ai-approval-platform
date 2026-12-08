@@ -10,6 +10,7 @@ from apps.documents.services.ai_processor import process_attachment_with_ai
 from apps.documents.services.ai_reprocessor import rerun_ai_for_attachment
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
+from apps.documents.services.translation import translate_document_text
 
 logger = logging.getLogger(__name__)
 
@@ -105,12 +106,21 @@ def process_document_attachment_task(self, attachment_id):
         processing = process_document_file(
             file_path=attachment.file.path,
             filename=attachment.original_filename,
+            language=attachment.ocr_language,
         )
         attachment.extracted_text = processing.get("text", "") or ""
         attachment.ocr_used = processing.get("ocr_used", False)
         attachment.ocr_confidence = processing.get("ocr_confidence")
         attachment.ocr_status = processing.get("ocr_status", "NOT_REQUIRED")
         attachment.processing_error = processing.get("error", "") or ""
+        translation = translate_document_text(
+            attachment.extracted_text,
+            attachment.translation_language,
+            source_language=attachment.ocr_language or "auto",
+        )
+        attachment.translated_text = translation["text"]
+        attachment.translation_status = translation["status"]
+        attachment.translation_error = translation["error"]
         attachment.save(
             update_fields=[
                 "extracted_text",
@@ -118,6 +128,9 @@ def process_document_attachment_task(self, attachment_id):
                 "ocr_confidence",
                 "ocr_status",
                 "processing_error",
+                "translated_text",
+                "translation_status",
+                "translation_error",
             ]
         )
 

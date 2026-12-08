@@ -1,6 +1,7 @@
 import os
 
 from django import forms
+from django.conf import settings
 
 from apps.documents.models import (
     DocumentAttachment,
@@ -39,6 +40,20 @@ class DocumentAttachmentUploadForm(forms.Form):
         help_text="Give the selected files a shared bundle name.",
     )
 
+    ocr_language = forms.ChoiceField(
+        required=False,
+        choices=[],
+        widget=forms.Select(attrs={"class": "form-select"}),
+        help_text="Choose an installed Tesseract language for OCR.",
+    )
+
+    translation_language = forms.ChoiceField(
+        required=False,
+        choices=[],
+        widget=forms.Select(attrs={"class": "form-select"}),
+        help_text="Optional target language for the translation service.",
+    )
+
     files = MultipleFileField(
         required=True,
         widget=MultipleFileInput(
@@ -53,6 +68,14 @@ class DocumentAttachmentUploadForm(forms.Form):
     def __init__(self, *args, organization=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.organization = organization
+        ocr_languages = getattr(settings, "OCR_SUPPORTED_LANGUAGES", ["eng"])
+        translation_languages = getattr(settings, "TRANSLATION_SUPPORTED_LANGUAGES", ["en"])
+        self.fields["ocr_language"].choices = [("", "Default OCR language")] + [
+            (language, language) for language in ocr_languages
+        ]
+        self.fields["translation_language"].choices = [("", "No translation")] + [
+            (language, language) for language in translation_languages
+        ]
 
     def clean_files(self):
         files = self.cleaned_data["files"]

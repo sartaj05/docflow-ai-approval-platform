@@ -11,6 +11,8 @@ from apps.approvals.models import DocumentRequest
 from apps.documents.models import AIReviewStatus, DocumentAttachment, DocumentBundle, VirusScanStatus
 from apps.documents.forms import DocumentAttachmentUploadForm, DocumentReplaceForm
 from apps.documents.services.document_processor import process_document_file
+from apps.documents.services.ocr_service import get_ocr_language
+from apps.documents.services.translation import translate_document_text
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
 from apps.documents.services.word_extractor import (
     extract_text_from_doc,
@@ -316,3 +318,16 @@ class AIConfidenceReviewTests(TestCase):
 
         self.assertTrue(result["success"])
         self.assertEqual(attachment.ai_review_status, AIReviewStatus.PENDING)
+
+
+class MultilingualOCRTests(TestCase):
+    @override_settings(OCR_SUPPORTED_LANGUAGES=["eng", "hin"])
+    def test_ocr_language_is_limited_to_supported_languages(self):
+        self.assertEqual(get_ocr_language("eng+hin"), "eng+hin")
+        self.assertEqual(get_ocr_language("fra"), "eng")
+
+    @override_settings(TRANSLATION_ENABLED=False)
+    def test_translation_is_optional_and_does_not_fail_processing(self):
+        result = translate_document_text("hello", "hi")
+        self.assertTrue(result["success"])
+        self.assertEqual(result["status"], "NOT_REQUESTED")

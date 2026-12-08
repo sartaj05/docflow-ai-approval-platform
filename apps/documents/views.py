@@ -276,6 +276,8 @@ def attachment_upload(request, request_pk):
                 attachment = DocumentAttachment.objects.create(
                     request=document_request,
                     bundle=bundle,
+                    ocr_language=form.cleaned_data.get("ocr_language", ""),
+                    translation_language=form.cleaned_data.get("translation_language", ""),
                     uploaded_by=request.user,
                     file=uploaded_file,
                     original_filename=uploaded_file.name,
