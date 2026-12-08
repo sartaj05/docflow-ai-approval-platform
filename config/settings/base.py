@@ -65,6 +65,7 @@ LOCAL_APPS = [
     "apps.reports",
     "apps.search_app",
     "apps.dashboard",
+    "apps.integrations",
     "apps.superadmin",
     "apps.api",
 ]

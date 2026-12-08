@@ -17,6 +17,11 @@ from apps.api.policy_evaluations_view import PolicyEvaluationHistoryAPIView
 from apps.api.policy_simulation_view import PolicySimulationAPIView
 from apps.api.profile_read_view import CurrentProfileView
 from apps.api.profile_update_view import CurrentProfileUpdateView
+from apps.api.webhook_views import (
+    WebhookDeliveryListView,
+    WebhookEndpointDetailView,
+    WebhookEndpointListView,
+)
 from apps.api.request_audit_view import RequestAuditHistoryView
 from apps.api.request_watch_preferences_view import RequestWatchPreferencesAPIView
 from apps.api.request_watchers_view import RequestWatchersAPIView
@@ -45,4 +50,7 @@ urlpatterns = [
     path("requests/<int:pk>/watch/preferences/", RequestWatchPreferencesAPIView.as_view(), name="request-watch-preferences-api"),
     path("requests/<int:pk>/certificate/", RequestCertificateMetadataAPIView.as_view(), name="request-certificate-metadata"),
     path("requests/<int:pk>/certificate.pdf/", RequestCertificateDownloadAPIView.as_view(), name="request-certificate-download"),
+    path("webhooks/", WebhookEndpointListView.as_view(), name="webhook-list"),
+    path("webhooks/<int:pk>/", WebhookEndpointDetailView.as_view(), name="webhook-detail"),
+    path("webhooks/deliveries/", WebhookDeliveryListView.as_view(), name="webhook-deliveries"),
 ]

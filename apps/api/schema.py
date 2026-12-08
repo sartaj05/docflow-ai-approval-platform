@@ -194,6 +194,17 @@ class OpenAPISchemaView(APIView):
                     "CSV containing turnaround and SLA metrics.",
                 ),
             },
+            "/webhooks/": {
+                "get": operation("List webhook endpoints", "Organization-scoped webhook endpoints."),
+                "post": operation("Create a webhook endpoint", "Created endpoint and its signing secret."),
+            },
+            "/webhooks/{id}/": {
+                "patch": operation("Update a webhook endpoint", "Updated endpoint."),
+                "delete": operation("Delete a webhook endpoint", "Webhook endpoint removed."),
+            },
+            "/webhooks/deliveries/": {
+                "get": operation("List webhook deliveries", "Recent webhook delivery attempts."),
+            },
             "/auth/token/": {
                 "post": operation(
                     "Issue or rotate the current user's API token",

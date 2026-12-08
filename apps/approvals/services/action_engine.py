@@ -15,6 +15,8 @@ from apps.notifications.services.notification_service import (
     notify_request_commented,
     notify_request_rejected,
 )
+from apps.integrations.models import WebhookEvent
+from apps.integrations.services.webhook_service import queue_webhook_event
 
 
 def create_approval_action(
@@ -213,6 +215,12 @@ def approve_current_step(step, user, comment=""):
         document_request=document_request,
         actor=user,
     )
+    queue_webhook_event(
+        document_request,
+        WebhookEvent.REQUEST_APPROVED,
+        actor=user,
+        approval_step=step,
+    )
 
     return {
         "is_final": True,
@@ -287,6 +295,12 @@ def reject_current_step(step, user, comment=""):
         document_request=document_request,
         actor=user,
         comment=comment,
+    )
+    queue_webhook_event(
+        document_request,
+        WebhookEvent.REQUEST_REJECTED,
+        actor=user,
+        approval_step=step,
     )
 
     return document_request

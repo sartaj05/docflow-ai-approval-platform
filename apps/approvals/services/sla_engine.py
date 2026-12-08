@@ -15,6 +15,8 @@ from apps.notifications.services.sla_notification_service import (
     notify_sla_overdue,
     notify_sla_reminder,
 )
+from apps.integrations.models import WebhookEvent
+from apps.integrations.services.webhook_service import queue_webhook_event
 
 
 def get_pending_current_steps():
@@ -149,6 +151,11 @@ def process_sla_step(approval_step, now=None):
 
         notify_sla_overdue(approval_step=approval_step)
         send_sla_overdue_email(approval_step)
+        queue_webhook_event(
+            approval_step.request,
+            WebhookEvent.REQUEST_OVERDUE,
+            approval_step=approval_step,
+        )
 
         create_audit_log(
             request=None,

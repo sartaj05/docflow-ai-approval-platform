@@ -42,6 +42,8 @@ from apps.approvals.services.watcher_service import (
 )
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
+from apps.integrations.models import WebhookEvent
+from apps.integrations.services.webhook_service import queue_webhook_event
 
 
 class RequestListView(APIView):
@@ -213,6 +215,11 @@ class RequestCancelView(APIView):
             message=f"{request.user.display_name} cancelled {document_request.request_number}.",
             object_type="DocumentRequest",
             object_id=document_request.pk,
+        )
+        queue_webhook_event(
+            document_request,
+            WebhookEvent.REQUEST_SUBMITTED,
+            actor=request.user,
         )
         return Response(RequestDetailSerializer(document_request).data)
 

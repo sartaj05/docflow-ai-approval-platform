@@ -1,0 +1,93 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+
+class WebhookEvent(models.TextChoices):
+    REQUEST_SUBMITTED = "request.submitted", "Request submitted"
+    REQUEST_APPROVED = "request.approved", "Request approved"
+    REQUEST_REJECTED = "request.rejected", "Request rejected"
+    REQUEST_OVERDUE = "request.overdue", "Request overdue"
+
+
+class WebhookEndpoint(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="webhook_endpoints",
+    )
+    name = models.CharField(max_length=150)
+    url = models.URLField(max_length=500)
+    secret = models.CharField(max_length=255)
+    events = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_webhook_endpoints",
+        blank=True,
+        null=True,
+    )
+    last_delivery_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = ["organization", "name"]
+        indexes = [
+            models.Index(fields=["organization", "is_active"]),
+            models.Index(fields=["url"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} - {self.organization.name}"
+
+    def subscribes_to(self, event_type):
+        return not self.events or event_type in self.events
+
+
+class WebhookDeliveryStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    RETRYING = "RETRYING", "Retrying"
+    SENT = "SENT", "Sent"
+    FAILED = "FAILED", "Failed"
+    SKIPPED = "SKIPPED", "Skipped"
+
+
+class WebhookDelivery(models.Model):
+    endpoint = models.ForeignKey(
+        WebhookEndpoint,
+        on_delete=models.SET_NULL,
+        related_name="deliveries",
+        blank=True,
+        null=True,
+    )
+    event_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    event_type = models.CharField(max_length=80)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(
+        max_length=20,
+        choices=WebhookDeliveryStatus.choices,
+        default=WebhookDeliveryStatus.PENDING,
+    )
+    attempt_count = models.PositiveIntegerField(default=0)
+    response_status = models.PositiveIntegerField(blank=True, null=True)
+    response_body = models.TextField(blank=True)
+    error_message = models.TextField(blank=True)
+    next_retry_at = models.DateTimeField(blank=True, null=True)
+    delivered_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["event_type", "status"]),
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["endpoint", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.event_type} - {self.status} - {self.event_id}"

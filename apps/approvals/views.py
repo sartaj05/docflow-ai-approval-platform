@@ -78,6 +78,8 @@ from apps.approvals.services.reminder_engine import (
 from apps.approvals.services.workflow_engine import generate_approval_steps_for_request
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
+from apps.integrations.models import WebhookEvent
+from apps.integrations.services.webhook_service import queue_webhook_event
 from apps.notifications.services.notification_service import notify_approval_assigned
 
 
@@ -853,6 +855,12 @@ def request_submit(request, pk):
         message=f"{request.user.display_name} submitted {document_request.request_number} for approval.",
         object_type="DocumentRequest",
         object_id=document_request.pk,
+    )
+
+    queue_webhook_event(
+        document_request,
+        WebhookEvent.REQUEST_SUBMITTED,
+        actor=request.user,
     )
 
     messages.success(request, "Approval request submitted and workflow steps generated.")
