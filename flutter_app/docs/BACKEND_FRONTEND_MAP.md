@@ -15,7 +15,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 | --- | --- | --- |
 | Authentication | `POST auth/token/` with Basic auth, then `GET profile/` with `Token` auth | Implemented in the current auth commit |
 | Profile and organization context | `GET profile/`, `PATCH profile/contact/` | Later: session profile |
-| Requests | `GET/POST requests/`, `PATCH requests/{id}/`, detail, submit, cancel | List/detail and lifecycle actions implemented in the current requests commit |
+| Requests | `GET/POST requests/`, `PATCH requests/{id}/`, detail, submit, cancel, watch, watcher preferences | List/detail, lifecycle actions, watcher controls, and per-request notification preferences implemented across the requests commits |
 | Workflows and departments | `GET workflows/`, `GET departments/` | After request flow |
 | Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Inbox and single-step actions implemented in the current approvals commit; bulk actions next |
 | Documents | Attachments, secure download, OCR/AI processing, virus scan status | Selector, upload, status, and secure save implemented in the current documents commit; versions next |
@@ -37,6 +37,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 6. `feat(flutter-documents): add attachment upload and processing state` — completed.
 7. `feat(flutter-notifications): add notification center and preferences` — completed.
 8. `feat(flutter-reports): add analytics and export actions` — completed.
-9. `feat(flutter-admin): add workflows, policies, departments, and settings` — current stage.
+9. `feat(flutter-admin): add workflows, policies, departments, and settings` — completed; delegation management is also implemented.
+10. `feat(flutter-requests): add request watchers and notification preferences` — current stage.
 
 Each feature commit should include its API model, client method, loading/error/empty states, responsive UI, and widget tests before moving to the next stage.

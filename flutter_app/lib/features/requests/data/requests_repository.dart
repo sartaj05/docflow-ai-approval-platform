@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import 'request_models.dart';
+import 'watch_models.dart';
 
 class RequestsRepository {
   const RequestsRepository({required this.apiClient, required this.token});
@@ -99,6 +100,46 @@ class RequestsRepository {
   Future<ApprovalRequestDetail> cancelRequest(int id) async {
     final response = await apiClient.cancelRequest(token: token, id: id);
     return ApprovalRequestDetail.fromJson(response);
+  }
+
+  Future<WatchState> setWatching({
+    required int requestId,
+    required bool watching,
+  }) async {
+    final response = await apiClient.setRequestWatching(
+      token: token,
+      requestId: requestId,
+      watching: watching,
+    );
+    return WatchState.fromJson(response);
+  }
+
+  Future<List<RequestWatcher>> fetchWatchers(int requestId) async {
+    final response = await apiClient.fetchRequestWatchers(
+      token: token,
+      requestId: requestId,
+    );
+    return response.map(RequestWatcher.fromJson).toList(growable: false);
+  }
+
+  Future<WatchPreferences> fetchWatchPreferences(int requestId) async {
+    final response = await apiClient.fetchWatchPreferences(
+      token: token,
+      requestId: requestId,
+    );
+    return WatchPreferences.fromJson(response);
+  }
+
+  Future<WatchPreferences> updateWatchPreferences({
+    required int requestId,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await apiClient.updateWatchPreferences(
+      token: token,
+      requestId: requestId,
+      payload: payload,
+    );
+    return WatchPreferences.fromJson(response);
   }
 
   Map<String, dynamic> _writePayload({

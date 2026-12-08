@@ -6,6 +6,7 @@ import '../../documents/presentation/document_manager_page.dart';
 import '../data/request_models.dart';
 import '../data/requests_repository.dart';
 import 'request_form_page.dart';
+import 'watch_card.dart';
 
 class RequestsPage extends StatefulWidget {
   const RequestsPage({super.key, required this.repository, this.currentUserId});
@@ -369,6 +370,8 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               action: () => widget.repository.cancelRequest(request.id),
             ),
             onOpenDocuments: () => _openDocuments(request, canManage),
+            watchRepository: widget.repository,
+            currentUserId: widget.currentUserId,
           );
         },
       ),
@@ -461,6 +464,8 @@ class _RequestDetailContent extends StatelessWidget {
     required this.onSubmit,
     required this.onCancel,
     required this.onOpenDocuments,
+    required this.watchRepository,
+    required this.currentUserId,
   });
 
   final ApprovalRequestDetail request;
@@ -471,6 +476,8 @@ class _RequestDetailContent extends StatelessWidget {
   final VoidCallback onSubmit;
   final VoidCallback onCancel;
   final VoidCallback onOpenDocuments;
+  final RequestsRepository watchRepository;
+  final int? currentUserId;
 
   @override
   Widget build(BuildContext context) {
@@ -497,6 +504,12 @@ class _RequestDetailContent extends StatelessWidget {
                 ],
                 const SizedBox(height: 16),
                 _DocumentsAccessCard(onOpen: onOpenDocuments),
+                const SizedBox(height: 16),
+                RequestWatchCard(
+                  repository: watchRepository,
+                  requestId: request.id,
+                  currentUserId: currentUserId,
+                ),
                 const SizedBox(height: 16),
                 _DetailSection(
                   title: 'Description',

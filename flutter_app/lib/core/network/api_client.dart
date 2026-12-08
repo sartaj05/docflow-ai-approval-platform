@@ -344,6 +344,54 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> setRequestWatching({
+    required String token,
+    required int requestId,
+    required bool watching,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/watch/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'watching': watching}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchRequestWatchers({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/watchers/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> fetchWatchPreferences({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/watch/preferences/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateWatchPreferences({
+    required String token,
+    required int requestId,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('requests/$requestId/watch/preferences/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchAttachments({
     required String token,
     required int requestId,
