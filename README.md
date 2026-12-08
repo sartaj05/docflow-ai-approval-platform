@@ -59,7 +59,23 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-Run PostgreSQL, Redis, and the AI service separately when using this local mode. Do not commit `.env` or real credentials.
+Run PostgreSQL, Redis, and the AI service separately when using this local mode. Set the database values in `.env` to match your machine. The local PostgreSQL instance used during development here listens on port `5433`; Docker PostgreSQL uses its internal default port `5432`.
+
+Example local database values:
+
+```dotenv
+DATABASE_NAME=docflow_ai
+DATABASE_USER=docflow_user
+DATABASE_PASSWORD=replace-with-your-local-password
+DATABASE_HOST=127.0.0.1
+DATABASE_PORT=5433
+REDIS_URL=redis://127.0.0.1:6379/0
+CELERY_BROKER_URL=redis://127.0.0.1:6379/0
+CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/1
+AI_SERVICE_URL=http://127.0.0.1:8001
+```
+
+Create the `docflow_user` role and `docflow_ai` database before running `python manage.py migrate`. Do not commit `.env` or real credentials.
 
 ## Useful endpoints
 
