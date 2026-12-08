@@ -26,7 +26,7 @@
         <div class="metric-icon bg-soft-primary">🔔</div>
         <div>
             <p>Total Notifications</p>
-            <h3>{{ total_count }}</h3>
+            <h3 id="notification-total-count">{{ total_count }}</h3>
         </div>
     </div>
 
@@ -34,7 +34,7 @@
         <div class="metric-icon bg-soft-warning">📬</div>
         <div>
             <p>Unread</p>
-            <h3>{{ unread_count }}</h3>
+            <h3 id="notification-unread-count">{{ unread_count }}</h3>
         </div>
     </div>
 
@@ -42,7 +42,7 @@
         <div class="metric-icon bg-soft-success">✅</div>
         <div>
             <p>Read</p>
-            <h3>{{ read_count }}</h3>
+            <h3 id="notification-read-count">{{ read_count }}</h3>
         </div>
     </div>
 </div>
@@ -51,7 +51,7 @@
     <div class="panel-card-header">
         <div>
             <h5>Filters</h5>
-            <p>Filter notification status.</p>
+            <p>Filter status and event type. The list checks for new events automatically.</p>
         </div>
     </div>
 
@@ -62,6 +62,16 @@
                 <option value="" {% if not status %}selected{% endif %}>All</option>
                 <option value="unread" {% if status == "unread" %}selected{% endif %}>Unread</option>
                 <option value="read" {% if status == "read" %}selected{% endif %}>Read</option>
+            </select>
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Event Type</label>
+            <select name="notification_type" class="form-select">
+                <option value="" {% if not notification_type %}selected{% endif %}>All Event Types</option>
+                {% for value, label in notification_types %}
+                    <option value="{{ value }}" {% if notification_type == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
             </select>
         </div>
 
@@ -79,7 +89,12 @@
     </form>
 </div>
 
-<div class="panel-card mt-4">
+<div
+    class="panel-card mt-4"
+    id="notification-center"
+    data-latest-id="{{ latest_notification_id|default:'' }}"
+    data-updates-url="{% url 'api:notification-updates' %}"
+>
     <div class="panel-card-header">
         <div>
             <h5>Notification List</h5>
@@ -156,5 +171,41 @@
         </div>
     {% endif %}
 </div>
+
+<div id="notification-live-status" class="text-muted small mt-3" aria-live="polite">
+    Live refresh enabled.
+</div>
+
+<script>
+    (function () {
+        const center = document.getElementById("notification-center");
+        const liveStatus = document.getElementById("notification-live-status");
+        if (!center || !window.fetch) return;
+
+        const updatesUrl = center.dataset.updatesUrl;
+        const refresh = function () {
+            fetch(updatesUrl, { headers: { "Accept": "application/json" } })
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (data) {
+                    if (!data) return;
+                    const unread = document.getElementById("notification-unread-count");
+                    if (unread) unread.textContent = data.unread_count;
+
+                    if (data.latest_id && String(data.latest_id) !== String(center.dataset.latestId)) {
+                        if (liveStatus) liveStatus.textContent = "New notifications found. Refreshing…";
+                        window.location.reload();
+                        return;
+                    }
+
+                    if (liveStatus) liveStatus.textContent = "Live refresh enabled · Updated just now.";
+                })
+                .catch(function () {
+                    if (liveStatus) liveStatus.textContent = "Live refresh temporarily unavailable.";
+                });
+        };
+
+        window.setInterval(refresh, 20000);
+    })();
+</script>
 
 {% endblock %}

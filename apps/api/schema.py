@@ -162,6 +162,9 @@ class OpenAPISchemaView(APIView):
             "/notifications/": {
                 "get": operation("List current user's notifications", "Notification results."),
             },
+            "/notifications/updates/": {
+                "get": operation("Poll live notification updates", "Unread count and recent notifications."),
+            },
             "/notifications/{notification_pk}/read/": {
                 "parameters": [path_parameter("notification_pk")],
                 "post": operation("Mark a notification as read", "Updated notification."),

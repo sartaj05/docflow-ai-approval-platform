@@ -5,11 +5,13 @@ from apps.api.notification_views import (
     NotificationMarkAllReadView,
     NotificationMarkReadView,
     NotificationPreferencesView,
+    NotificationUpdatesView,
 )
 
 
 urlpatterns = [
     path("notifications/", NotificationListView.as_view(), name="notification-list"),
+    path("notifications/updates/", NotificationUpdatesView.as_view(), name="notification-updates"),
     path(
         "notifications/<int:notification_pk>/read/",
         NotificationMarkReadView.as_view(),

@@ -28,6 +28,7 @@ Authenticated API users are limited to 120 requests per minute. Token issue and 
 | GET, POST | /requests/{id}/attachments/ | List or upload attachments |
 | GET | /attachments/{id}/download/ | Download an authorized attachment |
 | GET | /notifications/ | List notifications (status=all, read, or unread) |
+| GET | /notifications/updates/ | Poll unread count and newly created notifications for live refresh |
 | POST | /notifications/{id}/read/ | Mark one notification as read |
 | POST | /notifications/read-all/ | Mark all notifications as read |
 | GET, PATCH | /notifications/preferences/ | Read or update the user's preferences |

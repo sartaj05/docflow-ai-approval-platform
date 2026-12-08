@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -75,6 +76,10 @@ class NotificationListView(APIView):
                 status=400,
             )
 
+        notification_type = request.query_params.get("notification_type", "").strip()
+        if notification_type:
+            notifications = notifications.filter(notification_type=notification_type)
+
         unread_count = Notification.objects.filter(
             recipient=request.user,
             is_read=False,
@@ -87,6 +92,42 @@ class NotificationListView(APIView):
             "unread_count": unread_count,
             "results": data,
         })
+
+
+class NotificationUpdatesView(APIView):
+    """Lightweight polling endpoint for live notification-center refreshes."""
+
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        notifications = Notification.objects.select_related("actor").filter(
+            recipient=request.user,
+        )
+        since = request.query_params.get("since", "").strip()
+        if since:
+            since_value = parse_datetime(since)
+            if not since_value:
+                return Response({"detail": "since must be an ISO datetime."}, status=400)
+            notifications = notifications.filter(created_at__gt=since_value)
+
+        latest = Notification.objects.filter(recipient=request.user).order_by("-created_at")
+        unread_count = Notification.objects.filter(
+            recipient=request.user,
+            is_read=False,
+        ).count()
+
+        return Response(
+            {
+                "unread_count": unread_count,
+                "latest_id": latest.values_list("id", flat=True).first(),
+                "latest_created_at": latest.values_list("created_at", flat=True).first(),
+                "has_new": notifications.exists(),
+                "notifications": NotificationSerializer(
+                    notifications.order_by("-created_at")[:20],
+                    many=True,
+                ).data,
+            }
+        )
 
 
 class NotificationMarkReadView(APIView):

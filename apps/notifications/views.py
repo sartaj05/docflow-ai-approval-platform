@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.accounts.models import UserRole
 from apps.notifications.models import (
+    NotificationType,
     NotificationDeliveryChannel,
     NotificationDeliveryLog,
     NotificationDeliveryStatus,
@@ -44,7 +45,7 @@ def can_view_delivery_monitor(user):
     ]
 @login_required
 def notification_list(request):
-    notifications = (
+    all_notifications = (
         Notification.objects.select_related(
             "recipient",
             "actor",
@@ -53,17 +54,26 @@ def notification_list(request):
         .filter(recipient=request.user)
         .order_by("-created_at")
     )
+    notifications = all_notifications
 
     status = request.GET.get("status", "").strip()
+    notification_type = request.GET.get("notification_type", "").strip()
 
     if status == "unread":
         notifications = notifications.filter(is_read=False)
     elif status == "read":
         notifications = notifications.filter(is_read=True)
 
+    valid_types = {value for value, _label in NotificationType.choices}
+    if notification_type in valid_types:
+        notifications = notifications.filter(notification_type=notification_type)
+    else:
+        notification_type = ""
+
     total_count = notifications.count()
-    unread_count = notifications.filter(is_read=False).count()
+    unread_count = all_notifications.filter(is_read=False).count()
     read_count = notifications.filter(is_read=True).count()
+    latest_notification_id = all_notifications.values_list("id", flat=True).first()
 
     return render(
         request,
@@ -72,9 +82,12 @@ def notification_list(request):
             "page_title": "Notifications",
             "notifications": notifications[:300],
             "status": status,
+            "notification_type": notification_type,
+            "notification_types": NotificationType.choices,
             "total_count": total_count,
             "unread_count": unread_count,
             "read_count": read_count,
+            "latest_notification_id": latest_notification_id,
         },
     )
 
