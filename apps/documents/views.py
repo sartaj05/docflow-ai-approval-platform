@@ -18,6 +18,7 @@ from apps.documents.forms import (
     VersionRollbackForm,
 )
 from apps.documents.models import (
+    DocumentBundle,
     DocumentAttachment,
     DocumentAttachmentVersion,
     VirusScanStatus,
@@ -254,6 +255,14 @@ def attachment_upload(request, request_pk):
             uploaded_count = 0
             queued_count = 0
             queue_failed_count = 0
+            bundle = None
+            bundle_name = form.cleaned_data.get("bundle_name", "").strip()
+            if len(files) > 1 or bundle_name:
+                bundle = DocumentBundle.objects.create(
+                    request=document_request,
+                    name=bundle_name or f"Upload batch {timezone.now():%Y-%m-%d %H:%M}",
+                    created_by=request.user,
+                )
 
             for uploaded_file in files:
                 file_sha256 = calculate_file_sha256(uploaded_file)
@@ -266,6 +275,7 @@ def attachment_upload(request, request_pk):
 
                 attachment = DocumentAttachment.objects.create(
                     request=document_request,
+                    bundle=bundle,
                     uploaded_by=request.user,
                     file=uploaded_file,
                     original_filename=uploaded_file.name,

@@ -27,6 +27,18 @@ class MultipleFileField(forms.FileField):
 
 
 class DocumentAttachmentUploadForm(forms.Form):
+    bundle_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Optional bundle name for this upload",
+            }
+        ),
+        help_text="Give the selected files a shared bundle name.",
+    )
+
     files = MultipleFileField(
         required=True,
         widget=MultipleFileInput(

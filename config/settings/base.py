@@ -488,6 +488,7 @@ DOCFLOW_APP_URL = config(
 # ==============================
 
 MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+MAX_BULK_UPLOAD_FILES = config("MAX_BULK_UPLOAD_FILES", default=20, cast=int)
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE
 

@@ -98,11 +98,47 @@ def calculate_file_sha256(file):
             file.close()
 
 
+class DocumentBundle(models.Model):
+    request = models.ForeignKey(
+        "approvals.DocumentRequest",
+        on_delete=models.CASCADE,
+        related_name="document_bundles",
+    )
+    name = models.CharField(max_length=150)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_document_bundles",
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["request", "created_at"])]
+
+    def __str__(self):
+        return f"{self.name} - {self.request.request_number}"
+
+    @property
+    def attachment_count(self):
+        return self.attachments.count()
+
+
 class DocumentAttachment(models.Model):
     request = models.ForeignKey(
         "approvals.DocumentRequest",
         on_delete=models.CASCADE,
         related_name="attachments",
+    )
+
+    bundle = models.ForeignKey(
+        DocumentBundle,
+        on_delete=models.SET_NULL,
+        related_name="attachments",
+        blank=True,
+        null=True,
     )
 
     uploaded_by = models.ForeignKey(

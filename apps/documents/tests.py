@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
-from apps.documents.models import DocumentAttachment, VirusScanStatus
+from apps.documents.models import DocumentAttachment, DocumentBundle, VirusScanStatus
 from apps.documents.forms import DocumentAttachmentUploadForm, DocumentReplaceForm
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
@@ -252,3 +252,29 @@ class AntivirusScanTests(TestCase):
 
         self.attachment.refresh_from_db()
         self.assertEqual(self.attachment.virus_scan_status, VirusScanStatus.INFECTED)
+
+
+class DocumentBundleTests(TestCase):
+    def test_bundle_groups_attachments_for_one_request(self):
+        organization = Organization.objects.create(
+            name="Bundle Org",
+            email="bundle@example.com",
+        )
+        document_request = DocumentRequest.objects.create(
+            organization=organization,
+            title="Bundled request",
+        )
+        bundle = DocumentBundle.objects.create(
+            request=document_request,
+            name="Supporting documents",
+        )
+        DocumentAttachment.objects.create(
+            request=document_request,
+            bundle=bundle,
+            file=SimpleUploadedFile("one.pdf", b"%PDF-one"),
+            original_filename="one.pdf",
+            file_type="pdf",
+            file_size=8,
+        )
+
+        self.assertEqual(bundle.attachment_count, 1)
