@@ -145,10 +145,11 @@ class ParallelApprovalWorkflowTests(TestCase):
     def test_conditions_skip_non_matching_branch(self):
         self.document_request.ai_extracted_data = {"amount": "2500"}
         self.document_request.save(update_fields=["ai_extracted_data", "updated_at"])
-        self.workflow.steps.get(step_order=1).condition_rules = {
+        conditional_step = self.workflow.steps.get(step_order=1)
+        conditional_step.condition_rules = {
             "all": [{"field": "amount", "operator": "gte", "value": 10000}]
         }
-        self.workflow.steps.get(step_order=1).save()
+        conditional_step.save()
 
         self.assertFalse(
             evaluate_condition_rules(
