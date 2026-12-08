@@ -8,6 +8,7 @@ from apps.integrations.models import (
     WebhookEndpoint,
     WebhookEvent,
 )
+from apps.integrations.crypto import ENCRYPTED_SECRET_PREFIX
 from apps.integrations.services.webhook_service import (
     build_webhook_payload,
     queue_webhook_event,
@@ -34,6 +35,10 @@ class WebhookDeliveryTests(TestCase):
             secret="test-secret",
             events=[WebhookEvent.REQUEST_SUBMITTED],
         )
+
+    def test_endpoint_secret_is_encrypted_at_rest(self):
+        self.assertTrue(self.endpoint.secret.startswith(ENCRYPTED_SECRET_PREFIX))
+        self.assertEqual(self.endpoint.get_decrypted_secret(), "test-secret")
 
     def test_event_is_queued_only_for_subscribed_endpoint(self):
         deliveries = queue_webhook_event(

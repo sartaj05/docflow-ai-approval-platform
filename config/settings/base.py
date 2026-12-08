@@ -16,6 +16,8 @@ SECRET_KEY = config(
     default="django-insecure-docflow-ai-local-secret-key",
 )
 
+INTEGRATION_ENCRYPTION_KEY = config("INTEGRATION_ENCRYPTION_KEY", default="")
+
 DEBUG = config("DEBUG", default=False, cast=bool)
 
 ALLOWED_HOSTS = config(

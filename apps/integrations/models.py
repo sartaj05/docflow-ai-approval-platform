@@ -3,6 +3,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from apps.integrations.crypto import decrypt_secret, encrypt_secret
+
 
 class WebhookEvent(models.TextChoices):
     REQUEST_SUBMITTED = "request.submitted", "Request submitted"
@@ -43,6 +45,13 @@ class WebhookEndpoint(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.organization.name}"
+
+    def save(self, *args, **kwargs):
+        self.secret = encrypt_secret(self.secret)
+        super().save(*args, **kwargs)
+
+    def get_decrypted_secret(self):
+        return decrypt_secret(self.secret)
 
     def subscribes_to(self, event_type):
         return not self.events or event_type in self.events

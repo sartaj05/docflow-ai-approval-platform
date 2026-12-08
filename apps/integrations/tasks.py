@@ -35,7 +35,7 @@ def deliver_webhook_task(self, delivery_id):
 
     body = serialize_webhook_payload(delivery.payload)
     signature = hmac.new(
-        delivery.endpoint.secret.encode("utf-8"),
+        delivery.endpoint.get_decrypted_secret().encode("utf-8"),
         body,
         hashlib.sha256,
     ).hexdigest()
