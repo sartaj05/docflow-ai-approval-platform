@@ -25,8 +25,8 @@ urlpatterns = [
     path("search/", include("apps.search_app.urls")),
 
     path("super-admin/", include("apps.superadmin.urls")),
-    path("api/v1/", include("apps.api.urls")),
-    path("api/v2/", include("apps.api.urls")),
+    path("api/v1/", include(("apps.api.urls", "api"), namespace="api")),
+    path("api/v2/", include(("apps.api.urls", "api"), namespace="api-v2")),
     path("scim/", include("apps.api.scim_urls")),
     path("health/", include("apps.operations.health_urls")),
 ]
