@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from statistics import median
 
 from django.db.models import Count, Q
 from django.db.models.functions import TruncMonth
@@ -201,7 +202,43 @@ def build_department_performance(queryset):
     rejected = []
     high_risk = []
 
+    department_durations = {}
+    completed_requests = queryset.filter(
+        status__in=[RequestStatus.APPROVED, RequestStatus.REJECTED],
+    ).values(
+        "department_id",
+        "created_at",
+        "submitted_at",
+        "approved_at",
+        "rejected_at",
+    )
+    for item in completed_requests:
+        duration = _duration_hours(
+            item["submitted_at"] or item["created_at"],
+            item["approved_at"] or item["rejected_at"],
+        )
+        if duration is not None:
+            department_durations.setdefault(item["department_id"], []).append(duration)
+
+    department_sla = {
+        row["request__department__id"]: row["breached_steps"]
+        for row in ApprovalStep.objects.filter(request__in=queryset)
+        .values("request__department__id")
+        .annotate(breached_steps=Count("id", filter=Q(is_overdue=True)))
+    }
+
     for row in rows:
+        department_id = row["department__id"]
+        durations = department_durations.get(department_id, [])
+        row["average_turnaround_hours"] = (
+            round(sum(durations) / len(durations), 2) if durations else 0
+        )
+        row["approval_rate"] = (
+            round((row["approved"] / row["total"]) * 100, 2)
+            if row["total"]
+            else 0
+        )
+        row["sla_breaches"] = department_sla.get(department_id, 0)
         labels.append(row["department__name"] or "No Department")
         total.append(row["total"])
         approved.append(row["approved"])
@@ -215,6 +252,115 @@ def build_department_performance(queryset):
         "rejected": rejected,
         "high_risk": high_risk,
         "rows": rows,
+    }
+
+
+def _duration_hours(start_at, end_at):
+    if not start_at or not end_at:
+        return None
+    return max((end_at - start_at).total_seconds() / 3600, 0)
+
+
+def build_turnaround_analytics(queryset):
+    completed = queryset.filter(
+        status__in=[RequestStatus.APPROVED, RequestStatus.REJECTED],
+    ).values(
+        "created_at",
+        "submitted_at",
+        "approved_at",
+        "rejected_at",
+        "status",
+    )
+    durations = []
+    approved_count = 0
+    rejected_count = 0
+
+    for item in completed:
+        finished_at = item["approved_at"] or item["rejected_at"]
+        duration = _duration_hours(item["submitted_at"] or item["created_at"], finished_at)
+        if duration is not None:
+            durations.append(duration)
+        if item["status"] == RequestStatus.APPROVED:
+            approved_count += 1
+        elif item["status"] == RequestStatus.REJECTED:
+            rejected_count += 1
+
+    return {
+        "completed_count": len(durations),
+        "approved_count": approved_count,
+        "rejected_count": rejected_count,
+        "average_hours": round(sum(durations) / len(durations), 2) if durations else 0,
+        "median_hours": round(float(median(durations)), 2) if durations else 0,
+    }
+
+
+def build_sla_analytics(queryset):
+    steps = ApprovalStep.objects.filter(request__in=queryset)
+    department_rows = list(
+        steps.values(
+            "request__department__id",
+            "request__department__name",
+        )
+        .annotate(
+            total_steps=Count("id"),
+            breached_steps=Count("id", filter=Q(is_overdue=True)),
+            pending_breaches=Count(
+                "id",
+                filter=Q(is_overdue=True, status=ApprovalStepStatus.PENDING),
+            ),
+            escalated_steps=Count("id", filter=Q(escalated_at__isnull=False)),
+        )
+        .order_by("-breached_steps", "-total_steps")
+    )
+
+    total_steps = steps.count()
+    breached_steps = steps.filter(is_overdue=True).count()
+    return {
+        "total_steps": total_steps,
+        "breached_steps": breached_steps,
+        "pending_breaches": steps.filter(
+            is_overdue=True,
+            status=ApprovalStepStatus.PENDING,
+        ).count(),
+        "escalated_steps": steps.filter(escalated_at__isnull=False).count(),
+        "breach_rate": round((breached_steps / total_steps) * 100, 2) if total_steps else 0,
+        "department_rows": department_rows,
+    }
+
+
+def build_risk_trends(queryset, month_count=6):
+    labels = build_month_labels(month_count)
+    for item in labels.values():
+        item.update({"high": 0, "medium": 0, "low": 0, "pending": 0})
+
+    rows = (
+        queryset.annotate(month=TruncMonth("created_at"))
+        .values("month")
+        .annotate(
+            high=Count("id", filter=Q(risk_level=RiskLevel.HIGH)),
+            medium=Count("id", filter=Q(risk_level=RiskLevel.MEDIUM)),
+            low=Count("id", filter=Q(risk_level=RiskLevel.LOW)),
+            pending=Count(
+                "id",
+                filter=Q(risk_level__isnull=True) | Q(risk_level=""),
+            ),
+        )
+        .order_by("month")
+    )
+    for row in rows:
+        if not row["month"]:
+            continue
+        key = row["month"].strftime("%Y-%m")
+        if key in labels:
+            for field in ("high", "medium", "low", "pending"):
+                labels[key][field] = row[field]
+
+    return {
+        "labels": [item["label"] for item in labels.values()],
+        "high": [item["high"] for item in labels.values()],
+        "medium": [item["medium"] for item in labels.values()],
+        "low": [item["low"] for item in labels.values()],
+        "pending": [item["pending"] for item in labels.values()],
     }
 def build_risk_distribution_chart(queryset):
     risk_summary = build_risk_summary(queryset)
@@ -385,6 +531,9 @@ def build_dashboard_analytics_context(user):
         "monthly_trends": build_monthly_trends(queryset),
         "department_performance": build_department_performance(queryset),
         "risk_distribution": build_risk_distribution_chart(queryset),
+        "turnaround_analytics": build_turnaround_analytics(queryset),
+        "sla_analytics": build_sla_analytics(queryset),
+        "risk_trends": build_risk_trends(queryset),
         "recent_activity": get_recent_activity(user),
         "recent_notifications": get_recent_notifications(user),
         "role_widgets": build_role_widgets(user),

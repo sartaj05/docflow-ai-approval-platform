@@ -32,6 +32,97 @@
     </div>
 </div>
 
+<div class="stats-grid mt-4">
+    <div class="metric-card">
+        <div class="metric-icon bg-soft-primary">â±ï¸</div>
+        <div>
+            <p>Average Turnaround</p>
+            <h3>{{ turnaround_analytics.average_hours }} hrs</h3>
+            <small class="text-muted">Median {{ turnaround_analytics.median_hours }} hrs</small>
+        </div>
+    </div>
+
+    <div class="metric-card">
+        <div class="metric-icon bg-soft-danger">âš ï¸</div>
+        <div>
+            <p>SLA Breaches</p>
+            <h3>{{ sla_analytics.breached_steps }}</h3>
+            <small class="text-muted">{{ sla_analytics.breach_rate }}% of approval steps</small>
+        </div>
+    </div>
+
+    <div class="metric-card">
+        <div class="metric-icon bg-soft-warning">ðŸ“ˆ</div>
+        <div>
+            <p>Completed Requests</p>
+            <h3>{{ turnaround_analytics.completed_count }}</h3>
+            <small class="text-muted">{{ turnaround_analytics.approved_count }} approved · {{ turnaround_analytics.rejected_count }} rejected</small>
+        </div>
+    </div>
+
+    <div class="metric-card d-flex align-items-center justify-content-between gap-2">
+        <div>
+            <p>Analytics Export</p>
+            <small class="text-muted">Turnaround, SLA, and department data</small>
+        </div>
+        <a href="{% url 'api:report-analytics-csv' %}" class="btn btn-sm btn-outline-success">CSV</a>
+    </div>
+</div>
+
+<div class="row g-4 mt-2">
+    <div class="col-xl-7">
+        <div class="panel-card dashboard-chart-card">
+            <div class="panel-card-header">
+                <div>
+                    <h5>Risk Trends</h5>
+                    <p>Monthly high, medium, low, and pending risk classification.</p>
+                </div>
+            </div>
+            <div class="chart-box">
+                <canvas id="riskTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="panel-card">
+            <div class="panel-card-header">
+                <div>
+                    <h5>SLA by Department</h5>
+                    <p>Breaches and escalations in the reporting scope.</p>
+                </div>
+            </div>
+            {% if sla_analytics.department_rows %}
+                <div class="table-responsive">
+                    <table class="table modern-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Department</th>
+                                <th>Breaches</th>
+                                <th>Escalated</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in sla_analytics.department_rows|slice:":6" %}
+                                <tr>
+                                    <td>{{ row.request__department__name|default:"No Department" }}</td>
+                                    <td>{{ row.breached_steps }}</td>
+                                    <td>{{ row.escalated_steps }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state compact">
+                    <div class="empty-icon">âœ“</div>
+                    <p>No SLA step data yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
 <div class="row g-4 mt-2">
     <div class="col-xl-7">
         <div class="panel-card dashboard-chart-card">
@@ -114,6 +205,7 @@
 {{ monthly_trends|json_script:"monthly-trends-data" }}
 {{ department_performance|json_script:"department-performance-data" }}
 {{ risk_distribution|json_script:"risk-distribution-data" }}
+{{ risk_trends|json_script:"risk-trends-data" }}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -131,6 +223,7 @@
     const monthlyTrends = readJsonScript("monthly-trends-data");
     const departmentPerformance = readJsonScript("department-performance-data");
     const riskDistribution = readJsonScript("risk-distribution-data");
+    const riskTrends = readJsonScript("risk-trends-data");
 
     const chartDefaultOptions = {
         responsive: true,
@@ -213,6 +306,24 @@
                     },
                 },
             },
+        });
+    }
+
+    const riskTrendCanvas = document.getElementById("riskTrendChart");
+
+    if (riskTrendCanvas && riskTrends.labels) {
+        new Chart(riskTrendCanvas, {
+            type: "line",
+            data: {
+                labels: riskTrends.labels,
+                datasets: [
+                    { label: "High", data: riskTrends.high, tension: 0.35 },
+                    { label: "Medium", data: riskTrends.medium, tension: 0.35 },
+                    { label: "Low", data: riskTrends.low, tension: 0.35 },
+                    { label: "Pending", data: riskTrends.pending, tension: 0.35 },
+                ],
+            },
+            options: chartDefaultOptions,
         });
     }
 

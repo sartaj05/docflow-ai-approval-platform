@@ -71,6 +71,7 @@ Authenticated API users are limited to 120 requests per minute. Token issue and 
 | GET | /share/{token}/archive/ | Download the public archive when enabled by the link |
 | GET | /reports/departments.csv | Export a filtered department summary |
 | GET | /reports/risks.csv | Export a filtered risk summary |
+| GET | /reports/analytics.csv | Export turnaround and SLA analytics as CSV |
 | GET | /requests/{id}/approval-actions/ | Read paginated approval action history |
 | GET | /notifications/deliveries/ | Review your notification delivery status |
 | POST | /notifications/deliveries/{id}/retry/ | Retry one of your eligible failed email deliveries |

@@ -188,6 +188,12 @@ class OpenAPISchemaView(APIView):
                     "CSV file containing requests in the user's permitted scope.",
                 ),
             },
+            "/reports/analytics.csv": {
+                "get": operation(
+                    "Export advanced analytics as CSV",
+                    "CSV containing turnaround and SLA metrics.",
+                ),
+            },
             "/auth/token/": {
                 "post": operation(
                     "Issue or rotate the current user's API token",
