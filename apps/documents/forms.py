@@ -2,7 +2,10 @@ import os
 
 from django import forms
 
-from apps.documents.models import DocumentAttachment
+from apps.documents.models import (
+    DocumentAttachment,
+    validate_document_file_for_organization,
+)
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -45,24 +48,17 @@ class DocumentAttachmentUploadForm(forms.Form):
         if not isinstance(files, list):
             files = [files]
 
-        if self.organization:
-            allowed_extensions = self.organization.allowed_extensions_list
-            max_size = self.organization.max_upload_size_bytes
-        else:
-            allowed_extensions = [".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx"]
-            max_size = 10 * 1024 * 1024
-
         for uploaded_file in files:
-            ext = os.path.splitext(uploaded_file.name)[1].lower()
-
-            if ext not in allowed_extensions:
-                raise forms.ValidationError(
-                    f"{uploaded_file.name} is not allowed. Allowed: {', '.join(allowed_extensions)}"
+            try:
+                validate_document_file_for_organization(
+                    uploaded_file,
+                    organization=self.organization,
                 )
-
-            if uploaded_file.size > max_size:
+            except forms.ValidationError:
+                raise
+            except Exception as error:
                 raise forms.ValidationError(
-                    f"{uploaded_file.name} is too large. Max size: {max_size // (1024 * 1024)} MB."
+                    f"{uploaded_file.name} could not be validated: {error}"
                 )
 
         return files
@@ -93,6 +89,18 @@ class DocumentReplaceForm(forms.Form):
             }
         ),
     )
+
+    def __init__(self, *args, organization=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.organization = organization
+
+    def clean_file(self):
+        uploaded_file = self.cleaned_data["file"]
+        validate_document_file_for_organization(
+            uploaded_file,
+            organization=self.organization,
+        )
+        return uploaded_file
 
 
 class VersionRollbackForm(forms.Form):

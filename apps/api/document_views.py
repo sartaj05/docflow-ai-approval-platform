@@ -15,6 +15,7 @@ from apps.api.permissions import (
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.models import DocumentAttachment
+from apps.documents.models import validate_document_file_for_organization
 from apps.documents.tasks import queue_document_processing
 
 
@@ -26,22 +27,13 @@ class AttachmentUploadInputSerializer(serializers.Serializer):
         if not organization:
             raise serializers.ValidationError("An active organization is required.")
 
-        extension = os.path.splitext(uploaded_file.name)[1].lower()
-        allowed = {
-            item.strip().lower()
-            for item in organization.allowed_file_extensions.split(",")
-            if item.strip()
-        }
-        if extension not in allowed:
-            raise serializers.ValidationError(
-                f"Unsupported file type. Allowed extensions: {', '.join(sorted(allowed))}."
+        try:
+            validate_document_file_for_organization(
+                uploaded_file,
+                organization=organization,
             )
-
-        maximum_size = organization.max_upload_size_mb * 1024 * 1024
-        if uploaded_file.size > maximum_size:
-            raise serializers.ValidationError(
-                f"File size cannot exceed {organization.max_upload_size_mb} MB."
-            )
+        except Exception as error:
+            raise serializers.ValidationError(str(error))
         return uploaded_file
 
 

@@ -9,6 +9,7 @@ from django.urls import reverse
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
 from apps.documents.models import DocumentAttachment
+from apps.documents.forms import DocumentAttachmentUploadForm, DocumentReplaceForm
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.word_extractor import (
     extract_text_from_doc,
@@ -160,3 +161,45 @@ class WordDocumentProcessingTests(TestCase):
         self.assertTrue(result["success"])
         self.assertEqual(result["text"], "Legacy purchase request\nAmount: 1200")
         run.assert_called_once()
+
+
+class DocumentUploadValidationTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="Upload Validation Org",
+            email="upload-validation@example.com",
+            allowed_file_extensions=".pdf,.png",
+            max_upload_size_mb=1,
+        )
+
+    def test_browser_upload_rejects_mismatched_file_content(self):
+        uploaded_file = SimpleUploadedFile(
+            "invoice.pdf",
+            b"not a pdf",
+            content_type="application/pdf",
+        )
+
+        form = DocumentAttachmentUploadForm(
+            data={},
+            files={"files": [uploaded_file]},
+            organization=self.organization,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("does not match", str(form.errors))
+
+    def test_replacement_form_applies_organization_limits(self):
+        uploaded_file = SimpleUploadedFile(
+            "notes.txt",
+            b"not allowed",
+            content_type="text/plain",
+        )
+
+        form = DocumentReplaceForm(
+            data={},
+            files={"file": uploaded_file},
+            organization=self.organization,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("Unsupported file type", str(form.errors))

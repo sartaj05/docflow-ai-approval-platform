@@ -17,17 +17,20 @@ def document_upload_path(instance, filename):
     return f"approval_documents/request_{request_id}/{filename}"
 
 
-def validate_document_file(file):
-    allowed_extensions = getattr(
-        settings,
-        "ALLOWED_DOCUMENT_EXTENSIONS",
-        [".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx"],
+def validate_document_file_for_organization(file, organization=None):
+    allowed_extensions = (
+        organization.allowed_extensions_list
+        if organization
+        else getattr(
+            settings,
+            "ALLOWED_DOCUMENT_EXTENSIONS",
+            [".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx"],
+        )
     )
-
-    max_upload_size = getattr(
-        settings,
-        "MAX_UPLOAD_SIZE",
-        10 * 1024 * 1024,
+    max_upload_size = (
+        organization.max_upload_size_bytes
+        if organization
+        else getattr(settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024)
     )
 
     ext = os.path.splitext(file.name)[1].lower()
@@ -42,6 +45,29 @@ def validate_document_file(file):
         raise ValidationError(
             f"File size cannot exceed {max_size_mb:.0f} MB."
         )
+
+    magic_signatures = {
+        ".pdf": (b"%PDF",),
+        ".jpg": (b"\xff\xd8\xff",),
+        ".jpeg": (b"\xff\xd8\xff",),
+        ".png": (b"\x89PNG\r\n\x1a\n",),
+        ".doc": (b"\xd0\xcf\x11\xe0",),
+        ".docx": (b"PK\x03\x04",),
+    }
+    signatures = magic_signatures.get(ext)
+    if signatures:
+        current_position = file.tell() if hasattr(file, "tell") else 0
+        file.seek(0)
+        header = file.read(16)
+        file.seek(current_position)
+        if not any(header.startswith(signature) for signature in signatures):
+            raise ValidationError(
+                f"The uploaded file content does not match its '{ext}' extension."
+            )
+
+
+def validate_document_file(file):
+    validate_document_file_for_organization(file)
 
 
 class DocumentAttachment(models.Model):

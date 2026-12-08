@@ -606,7 +606,11 @@ def attachment_replace(request, pk):
         messages.error(request, "You can replace documents only while the request is in Draft status.")
         return redirect("documents:attachment_detail", pk=attachment.pk)
 
-    form = DocumentReplaceForm(request.POST or None, request.FILES or None)
+    form = DocumentReplaceForm(
+        request.POST or None,
+        request.FILES or None,
+        organization=document_request.organization,
+    )
 
     if request.method == "POST":
         if form.is_valid():
