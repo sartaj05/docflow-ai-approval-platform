@@ -1,0 +1,489 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../../../core/network/api_client.dart';
+import '../data/document_models.dart';
+import '../data/documents_repository.dart';
+
+class DocumentManagerPage extends StatefulWidget {
+  const DocumentManagerPage({
+    super.key,
+    required this.repository,
+    required this.requestId,
+    required this.requestNumber,
+    required this.canUpload,
+  });
+
+  final DocumentsRepository repository;
+  final int requestId;
+  final String requestNumber;
+  final bool canUpload;
+
+  @override
+  State<DocumentManagerPage> createState() => _DocumentManagerPageState();
+}
+
+class _DocumentManagerPageState extends State<DocumentManagerPage> {
+  late Future<List<DocumentAttachment>> _attachmentsFuture;
+  bool _uploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachmentsFuture = widget.repository.fetchAttachments(widget.requestId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.requestNumber} documents')),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(24),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: FutureBuilder<List<DocumentAttachment>>(
+                  future: _attachmentsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const SizedBox(
+                        height: 300,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    if (snapshot.hasError && !snapshot.hasData) {
+                      return _DocumentError(
+                        message: _errorMessage(snapshot.error),
+                        onRetry: _reload,
+                      );
+                    }
+                    final attachments =
+                        snapshot.data ?? const <DocumentAttachment>[];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _DocumentHeader(
+                          count: attachments.length,
+                          canUpload: widget.canUpload,
+                          uploading: _uploading,
+                          onUpload: _pickAndUpload,
+                        ),
+                        const SizedBox(height: 20),
+                        if (attachments.isEmpty)
+                          const _EmptyDocuments()
+                        else
+                          for (final attachment in attachments) ...[
+                            _AttachmentCard(
+                              attachment: attachment,
+                              onDownload: () => _download(attachment),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _refresh() async {
+    final future = widget.repository.fetchAttachments(widget.requestId);
+    setState(() {
+      _attachmentsFuture = future;
+    });
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder renders the error after refresh completes.
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _attachmentsFuture = widget.repository.fetchAttachments(widget.requestId);
+    });
+  }
+
+  Future<void> _pickAndUpload() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+    );
+    if (files.isEmpty || !mounted) return;
+
+    final file = files.single;
+    setState(() => _uploading = true);
+    try {
+      await widget.repository.uploadAttachment(
+        requestId: widget.requestId,
+        fileName: file.name,
+        bytes: await file.readAsBytes(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _uploading = false;
+        _attachmentsFuture = widget.repository.fetchAttachments(
+          widget.requestId,
+        );
+      });
+      _showMessage('Document uploaded. Processing has started.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _download(DocumentAttachment attachment) async {
+    try {
+      final response = await widget.repository.downloadAttachment(
+        attachment.id,
+      );
+      final savedUri = await FilePicker.saveFile(
+        fileName: attachment.originalFilename,
+        bytes: response.bodyBytes,
+        mimeType: _mimeType(attachment.fileType),
+      );
+      if (!mounted || savedUri == null) return;
+      _showMessage('Saved ${attachment.originalFilename}.');
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+        ),
+      );
+  }
+}
+
+class _DocumentHeader extends StatelessWidget {
+  const _DocumentHeader({
+    required this.count,
+    required this.canUpload,
+    required this.uploading,
+    required this.onUpload,
+  });
+
+  final int count;
+  final bool canUpload;
+  final bool uploading;
+  final VoidCallback onUpload;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Documents',
+              style: Theme.of(
+                context,
+              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            if (canUpload)
+              FilledButton.icon(
+                onPressed: uploading ? null : onUpload,
+                icon: uploading
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_file_outlined),
+                label: Text(uploading ? 'Uploading...' : 'Upload document'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Attachments are private to authorized workspace members. OCR, virus scanning, and AI processing run in the background.',
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Chip(
+          avatar: const Icon(Icons.folder_outlined, size: 18),
+          label: Text('$count ${count == 1 ? 'attachment' : 'attachments'}'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AttachmentCard extends StatelessWidget {
+  const _AttachmentCard({required this.attachment, required this.onDownload});
+
+  final DocumentAttachment attachment;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = _processingColor(context, attachment.processingStatus);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer,
+                  foregroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onPrimaryContainer,
+                  child: Icon(_fileIcon(attachment.fileType)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        attachment.originalFilename,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${attachment.fileType.toUpperCase()} • ${_formatBytes(attachment.fileSize)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Secure download',
+                  onPressed: onDownload,
+                  icon: const Icon(Icons.download_outlined),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _StatusChip(
+                  label:
+                      'Processing: ${_humanize(attachment.processingStatus)}',
+                  color: statusColor,
+                ),
+                _StatusChip(
+                  label: 'OCR: ${_humanize(attachment.ocrStatus)}',
+                  color: _ocrColor(context, attachment.ocrStatus),
+                ),
+                _StatusChip(
+                  label: 'Scan: ${_humanize(attachment.virusScanStatus)}',
+                  color: _scanColor(context, attachment.virusScanStatus),
+                ),
+                if (attachment.aiProcessed)
+                  const _StatusChip(label: 'AI processed', color: Colors.green),
+              ],
+            ),
+            if (attachment.processingError.isNotEmpty ||
+                attachment.virusScanMessage.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                attachment.processingError.isNotEmpty
+                    ? attachment.processingError
+                    : attachment.virusScanMessage,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            if (attachment.aiSummary.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                attachment.aiSummary,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      label: Text(label),
+      backgroundColor: color.withValues(alpha: 0.12),
+      side: BorderSide(color: color.withValues(alpha: 0.24)),
+      labelStyle: TextStyle(color: color, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+class _EmptyDocuments extends StatelessWidget {
+  const _EmptyDocuments();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(
+                Icons.folder_open_outlined,
+                size: 48,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No documents attached',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Upload a PDF, image, DOC, or DOCX file to begin processing.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DocumentError extends StatelessWidget {
+  const _DocumentError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _humanize(String value) {
+  if (value.trim().isEmpty) return 'Unknown';
+  return value
+      .toLowerCase()
+      .split('_')
+      .map(
+        (part) => part.isEmpty
+            ? part
+            : '${part[0].toUpperCase()}${part.substring(1)}',
+      )
+      .join(' ');
+}
+
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+String _errorMessage(Object? error) {
+  if (error is ApiException) return error.message;
+  return 'Check that the Django API is running and try again.';
+}
+
+String _mimeType(String fileType) {
+  return switch (fileType.toLowerCase()) {
+    'pdf' => 'application/pdf',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    'doc' => 'application/msword',
+    'docx' =>
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    _ => 'application/octet-stream',
+  };
+}
+
+IconData _fileIcon(String fileType) {
+  return switch (fileType.toLowerCase()) {
+    'jpg' || 'jpeg' || 'png' => Icons.image_outlined,
+    'pdf' => Icons.picture_as_pdf_outlined,
+    'doc' || 'docx' => Icons.article_outlined,
+    _ => Icons.insert_drive_file_outlined,
+  };
+}
+
+Color _processingColor(BuildContext context, String status) {
+  final colors = Theme.of(context).colorScheme;
+  return switch (status) {
+    'COMPLETED' => Colors.green.shade700,
+    'FAILED' => colors.error,
+    'PROCESSING' => colors.primary,
+    _ => colors.onSurfaceVariant,
+  };
+}
+
+Color _ocrColor(BuildContext context, String status) {
+  final colors = Theme.of(context).colorScheme;
+  return switch (status) {
+    'SUCCESS' || 'MANUAL_CORRECTED' => Colors.green.shade700,
+    'FAILED' || 'LOW_CONFIDENCE' => colors.error,
+    'PENDING' => colors.primary,
+    _ => colors.onSurfaceVariant,
+  };
+}
+
+Color _scanColor(BuildContext context, String status) {
+  final colors = Theme.of(context).colorScheme;
+  return switch (status) {
+    'CLEAN' => Colors.green.shade700,
+    'INFECTED' || 'ERROR' => colors.error,
+    'SCANNING' => colors.primary,
+    _ => colors.onSurfaceVariant,
+  };
+}

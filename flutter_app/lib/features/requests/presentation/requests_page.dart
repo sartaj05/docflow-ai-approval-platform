@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../documents/data/documents_repository.dart';
+import '../../documents/presentation/document_manager_page.dart';
 import '../data/request_models.dart';
 import '../data/requests_repository.dart';
 import 'request_form_page.dart';
@@ -312,6 +314,7 @@ class RequestDetailPage extends StatefulWidget {
 
 class _RequestDetailPageState extends State<RequestDetailPage> {
   late Future<ApprovalRequestDetail> _requestFuture;
+  late final DocumentsRepository _documentsRepository;
   String? _actionError;
   bool _actionInProgress = false;
 
@@ -319,6 +322,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   void initState() {
     super.initState();
     _requestFuture = widget.repository.fetchRequest(widget.requestId);
+    _documentsRepository = DocumentsRepository(
+      apiClient: widget.repository.apiClient,
+      token: widget.repository.token,
+    );
   }
 
   @override
@@ -346,11 +353,12 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           if (request == null) {
             return const Center(child: Text('Request was not found.'));
           }
+          final canManage =
+              request.createdById != null &&
+              request.createdById == widget.currentUserId;
           return _RequestDetailContent(
             request: request,
-            canManage:
-                request.createdById != null &&
-                request.createdById == widget.currentUserId,
+            canManage: canManage,
             actionError: _actionError,
             actionInProgress: _actionInProgress,
             onEdit: () => _editRequest(request),
@@ -360,8 +368,25 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             onCancel: () => _runAction(
               action: () => widget.repository.cancelRequest(request.id),
             ),
+            onOpenDocuments: () => _openDocuments(request, canManage),
           );
         },
+      ),
+    );
+  }
+
+  Future<void> _openDocuments(
+    ApprovalRequestDetail request,
+    bool canManage,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DocumentManagerPage(
+          repository: _documentsRepository,
+          requestId: request.id,
+          requestNumber: request.requestNumber,
+          canUpload: canManage && request.status == 'DRAFT',
+        ),
       ),
     );
   }
@@ -435,6 +460,7 @@ class _RequestDetailContent extends StatelessWidget {
     required this.onEdit,
     required this.onSubmit,
     required this.onCancel,
+    required this.onOpenDocuments,
   });
 
   final ApprovalRequestDetail request;
@@ -444,6 +470,7 @@ class _RequestDetailContent extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onSubmit;
   final VoidCallback onCancel;
+  final VoidCallback onOpenDocuments;
 
   @override
   Widget build(BuildContext context) {
@@ -468,6 +495,8 @@ class _RequestDetailContent extends StatelessWidget {
                     onCancel: onCancel,
                   ),
                 ],
+                const SizedBox(height: 16),
+                _DocumentsAccessCard(onOpen: onOpenDocuments),
                 const SizedBox(height: 16),
                 _DetailSection(
                   title: 'Description',
@@ -532,6 +561,77 @@ class _RequestDetailContent extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DocumentsAccessCard extends StatelessWidget {
+  const _DocumentsAccessCard({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final details = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer,
+                  foregroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onPrimaryContainer,
+                  child: const Icon(Icons.folder_open_outlined),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Documents',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Upload, monitor OCR/AI processing, and securely download attachments.',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+            final button = OutlinedButton.icon(
+              onPressed: onOpen,
+              icon: const Icon(Icons.arrow_forward),
+              label: const Text('Open'),
+            );
+            if (constraints.maxWidth < 560) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  details,
+                  const SizedBox(height: 14),
+                  Align(alignment: Alignment.centerRight, child: button),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: details),
+                const SizedBox(width: 12),
+                button,
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

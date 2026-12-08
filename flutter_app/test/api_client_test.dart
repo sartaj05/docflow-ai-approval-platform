@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:docflow_flutter/core/network/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -241,6 +242,85 @@ void main() {
     );
 
     expect(result['step_status'], 'REJECTED');
+  });
+
+  test('loads attachment processing status for a request', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/requests/42/attachments/');
+      expect(request.headers['authorization'], 'Token session-token');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 7,
+            'original_filename': 'invoice.pdf',
+            'processing_status': 'PROCESSING',
+            'ocr_status': 'PENDING',
+            'virus_scan_status': 'SCANNING',
+          },
+        ]),
+        200,
+      );
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.fetchAttachments(
+      token: 'session-token',
+      requestId: 42,
+    );
+
+    expect(result.single['processing_status'], 'PROCESSING');
+  });
+
+  test('uploads a multipart attachment with authenticated fields', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request, isA<http.MultipartRequest>());
+      final multipart = request as http.MultipartRequest;
+      expect(multipart.method, 'POST');
+      expect(multipart.url.path, '/api/v1/requests/42/attachments/');
+      expect(multipart.headers['authorization'], 'Token session-token');
+      expect(multipart.fields['ocr_language'], 'eng');
+      expect(multipart.files.single.field, 'file');
+      expect(multipart.files.single.filename, 'invoice.pdf');
+      return http.Response(jsonEncode({'id': 7}), 201);
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.uploadAttachment(
+      token: 'session-token',
+      requestId: 42,
+      fileName: 'invoice.pdf',
+      bytes: Uint8List.fromList([37, 80, 68, 70]),
+      ocrLanguage: 'eng',
+    );
+
+    expect(result['id'], 7);
+  });
+
+  test('downloads attachments through the protected endpoint', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/attachments/7/download/');
+      expect(request.headers['authorization'], 'Token session-token');
+      return http.Response.bytes([1, 2, 3], 200);
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final response = await apiClient.downloadAttachment(
+      token: 'session-token',
+      attachmentId: 7,
+    );
+
+    expect(response.bodyBytes, [1, 2, 3]);
   });
 }
 

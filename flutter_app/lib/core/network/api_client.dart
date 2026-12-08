@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -166,6 +167,70 @@ class ApiClient {
       body: jsonEncode({'comment': comment}),
     );
     return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAttachments({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/attachments/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> uploadAttachment({
+    required String token,
+    required int requestId,
+    required String fileName,
+    Uint8List? bytes,
+    String? filePath,
+    String ocrLanguage = '',
+    String translationLanguage = '',
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      _endpoint('requests/$requestId/attachments/'),
+    );
+    request.headers.addAll(_tokenHeaders(token));
+    if (ocrLanguage.trim().isNotEmpty) {
+      request.fields['ocr_language'] = ocrLanguage.trim();
+    }
+    if (translationLanguage.trim().isNotEmpty) {
+      request.fields['translation_language'] = translationLanguage.trim();
+    }
+
+    if (bytes != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+      );
+    } else if (filePath != null && filePath.isNotEmpty) {
+      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    } else {
+      throw const ApiException(
+        statusCode: 400,
+        message: 'The selected file could not be read.',
+      );
+    }
+
+    final streamedResponse = await _client.send(request);
+    final response = await http.Response.fromStream(streamedResponse);
+    return _decodeMap(response);
+  }
+
+  Future<http.Response> downloadAttachment({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/download/'),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+    return response;
   }
 
   Future<void> revokeToken(String token) async {

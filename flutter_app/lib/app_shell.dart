@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'features/approvals/data/approvals_repository.dart';
 import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
+import 'features/documents/data/documents_repository.dart';
+import 'features/documents/presentation/documents_page.dart';
 import 'features/requests/data/requests_repository.dart';
 import 'features/requests/presentation/requests_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
@@ -15,6 +17,7 @@ class AppShell extends StatefulWidget {
     this.requestsRepository,
     this.currentUserId,
     this.approvalsRepository,
+    this.documentsRepository,
   });
 
   final String? displayName;
@@ -22,6 +25,7 @@ class AppShell extends StatefulWidget {
   final RequestsRepository? requestsRepository;
   final int? currentUserId;
   final ApprovalsRepository? approvalsRepository;
+  final DocumentsRepository? documentsRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -219,6 +223,23 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.pending_actions_outlined,
         selectedIcon: Icons.pending_actions,
         page: ApprovalInboxPage(repository: approvalsRepository),
+      );
+    }
+    final documentsRepository = widget.documentsRepository;
+    final requestsRepository = widget.requestsRepository;
+    if (documentsRepository != null && requestsRepository != null) {
+      final documentsIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Documents',
+      );
+      destinations[documentsIndex] = _Destination(
+        label: 'Documents',
+        icon: Icons.folder_open_outlined,
+        selectedIcon: Icons.folder,
+        page: DocumentsPage(
+          requestsRepository: requestsRepository,
+          documentsRepository: documentsRepository,
+          currentUserId: widget.currentUserId,
+        ),
       );
     }
     return destinations;
