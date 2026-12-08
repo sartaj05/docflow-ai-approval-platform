@@ -41,7 +41,7 @@ jobs:
 
     env:
       DJANGO_SETTINGS_MODULE: config.settings.dev
-      SECRET_KEY: ci-only-secret-key
+      SECRET_KEY: ci-only-secret-key-with-at-least-50-unique-characters-for-tests
       DATABASE_NAME: docflow_ai
       DATABASE_USER: postgres
       DATABASE_PASSWORD: postgres
