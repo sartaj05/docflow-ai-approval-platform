@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_shell.dart';
+import '../../approvals/data/approvals_repository.dart';
 import '../data/auth_repository.dart';
 import '../../requests/data/requests_repository.dart';
 import 'login_page.dart';
@@ -41,6 +42,10 @@ class _AuthGateState extends State<AuthGate> {
           token: session.token,
         ),
         currentUserId: session.profile.id,
+        approvalsRepository: ApprovalsRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+        ),
       );
     }
 

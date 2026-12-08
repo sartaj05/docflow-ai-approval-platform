@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'features/approvals/data/approvals_repository.dart';
+import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/requests/data/requests_repository.dart';
 import 'features/requests/presentation/requests_page.dart';
@@ -12,12 +14,14 @@ class AppShell extends StatefulWidget {
     this.onLogout,
     this.requestsRepository,
     this.currentUserId,
+    this.approvalsRepository,
   });
 
   final String? displayName;
   final Future<void> Function()? onLogout;
   final RequestsRepository? requestsRepository;
   final int? currentUserId;
+  final ApprovalsRepository? approvalsRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -51,7 +55,8 @@ class _AppShellState extends State<AppShell> {
       page: PlaceholderPage(
         title: 'Approval Inbox',
         description: 'Review, comment on, approve, or reject assigned steps.',
-        backendPath: 'GET /inbox/ and POST /approval-steps/{id}/approve/',
+        backendPath:
+            'GET /inbox/ and POST /approval-steps/{id}/approve|reject|comment/',
         icon: Icons.pending_actions_outlined,
       ),
     ),
@@ -202,6 +207,18 @@ class _AppShellState extends State<AppShell> {
           repository: repository,
           currentUserId: widget.currentUserId,
         ),
+      );
+    }
+    final approvalsRepository = widget.approvalsRepository;
+    if (approvalsRepository != null) {
+      final approvalIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Approval Inbox',
+      );
+      destinations[approvalIndex] = _Destination(
+        label: 'Approval Inbox',
+        icon: Icons.pending_actions_outlined,
+        selectedIcon: Icons.pending_actions,
+        page: ApprovalInboxPage(repository: approvalsRepository),
       );
     }
     return destinations;

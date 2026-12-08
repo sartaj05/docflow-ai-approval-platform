@@ -9,8 +9,9 @@ This folder contains the new Flutter client for the existing Django approval pla
 - Basic authentication using Django HTTP Basic token issuance and DRF token sessions.
 - Secure token persistence and profile validation on session restore.
 - Authenticated request list/detail flow plus create, edit, submit, and cancel actions.
-- Placeholder destinations for approvals, documents, and additional features.
-- Approval inbox, documents, notifications, reports, and administration are next feature stages.
+- Assigned approval inbox with approve, reject, and comment actions.
+- Placeholder destinations for documents and additional features.
+- Documents, notifications, reports, and administration are next feature stages.
 
 ## Run locally
 

@@ -146,6 +146,28 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchApprovalInbox(String token) async {
+    final response = await _client.get(
+      _endpoint('inbox/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> performApprovalAction({
+    required String token,
+    required int stepId,
+    required String action,
+    required String comment,
+  }) async {
+    final response = await _client.post(
+      _endpoint('approval-steps/$stepId/$action/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'comment': comment}),
+    );
+    return _decodeMap(response);
+  }
+
   Future<void> revokeToken(String token) async {
     final response = await _client.delete(
       _endpoint('auth/token/'),

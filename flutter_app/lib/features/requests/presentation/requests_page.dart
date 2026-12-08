@@ -50,7 +50,9 @@ class _RequestsPageState extends State<RequestsPage> {
 
   Future<void> _refresh() async {
     final future = widget.repository.fetchRequests();
-    setState(() => _requestsFuture = future);
+    setState(() {
+      _requestsFuture = future;
+    });
     try {
       await future;
     } catch (_) {
@@ -59,7 +61,9 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   void _setRequestsFuture() {
-    setState(() => _requestsFuture = widget.repository.fetchRequests());
+    setState(() {
+      _requestsFuture = widget.repository.fetchRequests();
+    });
   }
 
   Future<void> _openCreate() async {
@@ -331,11 +335,11 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           if (snapshot.hasError && !snapshot.hasData) {
             return _RequestError(
               message: _errorMessage(snapshot.error),
-              onRetry: () => setState(
-                () => _requestFuture = widget.repository.fetchRequest(
+              onRetry: () => setState(() {
+                _requestFuture = widget.repository.fetchRequest(
                   widget.requestId,
-                ),
-              ),
+                );
+              }),
             );
           }
           final request = snapshot.data;

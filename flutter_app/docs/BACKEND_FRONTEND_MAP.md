@@ -17,7 +17,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 | Profile and organization context | `GET profile/`, `PATCH profile/contact/` | Later: session profile |
 | Requests | `GET/POST requests/`, `PATCH requests/{id}/`, detail, submit, cancel | List/detail and lifecycle actions implemented in the current requests commit |
 | Workflows and departments | `GET workflows/`, `GET departments/` | After request flow |
-| Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Approval feature stage |
+| Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Inbox and single-step actions implemented in the current approvals commit; bulk actions next |
 | Documents | Attachments, versions, secure download, OCR and AI history | Documents stage |
 | Notifications | Notification list, updates, read state, preferences | Notifications stage |
 | Reports | Summary, analytics CSV, request CSV, risk and department exports | Reports stage |
@@ -32,9 +32,9 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 1. `feat(flutter): scaffold responsive client foundation` — completed.
 2. `feat(flutter-auth): connect token login and session handling` — completed.
 3. `feat(flutter-requests): add request list and detail flow` — completed.
-4. `feat(flutter-requests): add request creation and lifecycle actions` — current stage.
-5. `feat(flutter-approvals): add approval inbox actions` — next.
-6. `feat(flutter-documents): add attachment upload and processing state`.
+4. `feat(flutter-requests): add request creation and lifecycle actions` — completed.
+5. `feat(flutter-approvals): add approval inbox actions` — current stage.
+6. `feat(flutter-documents): add attachment upload and processing state` — next.
 7. `feat(flutter-notifications): add notification center and preferences`.
 8. `feat(flutter-reports): add analytics and export actions`.
 9. `feat(flutter-admin): add workflows, policies, departments, and settings`.

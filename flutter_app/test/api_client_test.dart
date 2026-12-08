@@ -172,6 +172,76 @@ void main() {
       'POST /api/v1/requests/42/cancel/',
     ]);
   });
+
+  test('fetches the assigned approval inbox', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/inbox/');
+      expect(request.headers['authorization'], 'Token session-token');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 12,
+            'request_id': 42,
+            'request_number': 'REQ-00042',
+            'request_title': 'Laptop purchase',
+            'request_status': 'IN_REVIEW',
+            'step_order': 1,
+            'role_required': 'APPROVER',
+            'status': 'PENDING',
+            'due_at': null,
+            'is_overdue': false,
+            'created_at': '2026-12-08T09:00:00Z',
+          },
+        ]),
+        200,
+      );
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.fetchApprovalInbox('session-token');
+
+    expect(result.single['id'], 12);
+  });
+
+  test('posts approval action comments to the exact step endpoint', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/approval-steps/12/reject/');
+      expect(request.headers['authorization'], 'Token session-token');
+      expect(request.headers['content-type'], 'application/json');
+      expect(jsonDecode((request as http.Request).body), {
+        'comment': 'Budget is not approved.',
+      });
+      return http.Response(
+        jsonEncode({
+          'step_id': 12,
+          'request_id': 42,
+          'step_status': 'REJECTED',
+          'request_status': 'REJECTED',
+          'comment': 'Budget is not approved.',
+          'is_final': true,
+        }),
+        200,
+      );
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.performApprovalAction(
+      token: 'session-token',
+      stepId: 12,
+      action: 'reject',
+      comment: 'Budget is not approved.',
+    );
+
+    expect(result['step_status'], 'REJECTED');
+  });
 }
 
 class _FakeHttpClient extends http.BaseClient {

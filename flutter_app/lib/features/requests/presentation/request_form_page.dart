@@ -84,9 +84,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
           if (snapshot.hasError && !snapshot.hasData) {
             return _FormError(
               message: _errorMessage(snapshot.error),
-              onRetry: () => setState(
-                () => _optionsFuture = widget.repository.fetchFormOptions(),
-              ),
+              onRetry: () => setState(() {
+                _optionsFuture = widget.repository.fetchFormOptions();
+              }),
             );
           }
           final options = snapshot.data;
