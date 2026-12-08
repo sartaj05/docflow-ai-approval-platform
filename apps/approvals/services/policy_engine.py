@@ -78,6 +78,113 @@ def get_matching_policy(document_request):
     return None, amount
 
 
+def evaluate_policy_conditions(policy, *, amount, category, priority, risk_level):
+    """Evaluate one policy without mutating a request or writing history."""
+
+    checks = {
+        "category": {
+            "configured": bool(policy.category),
+            "value": category,
+            "expected": policy.category or None,
+            "matched": policy.matches_category(category),
+        },
+        "priority": {
+            "configured": bool(policy.priority),
+            "value": priority,
+            "expected": policy.priority or None,
+            "matched": policy.matches_priority(priority),
+        },
+        "risk_level": {
+            "configured": bool(policy.risk_level),
+            "value": risk_level,
+            "expected": policy.risk_level or None,
+            "matched": policy.matches_risk(risk_level),
+        },
+        "amount": {
+            "configured": policy.min_amount is not None or policy.max_amount is not None,
+            "value": amount,
+            "min": policy.min_amount,
+            "max": policy.max_amount,
+            "matched": policy.matches_amount(amount),
+        },
+    }
+
+    return {
+        "policy_id": policy.id,
+        "policy_name": policy.name,
+        "is_active": policy.is_active,
+        "priority_order": policy.priority_order,
+        "matched": all(item["matched"] for item in checks.values()),
+        "checks": checks,
+        "actions": {
+            "workflow": policy.assign_workflow.name if policy.assign_workflow_id else None,
+            "set_priority": policy.set_priority or None,
+            "fixed_approver": (
+                policy.fixed_approver.display_name
+                if policy.fixed_approver_id
+                else None
+            ),
+        },
+    }
+
+
+def simulate_policy_rules(
+    organization,
+    *,
+    amount=None,
+    category="",
+    priority="",
+    risk_level="",
+    policy=None,
+):
+    """Test policy rules using supplied inputs without changing database state."""
+
+    if amount in [None, ""]:
+        parsed_amount = None
+    else:
+        try:
+            parsed_amount = Decimal(str(amount).replace(",", "").strip())
+        except (InvalidOperation, ValueError):
+            raise ValueError("Amount must be a valid number.")
+
+    if policy is not None:
+        policies = [policy]
+    else:
+        policies = ApprovalPolicy.objects.select_related(
+            "assign_workflow",
+            "fixed_approver",
+        )
+        if organization is not None:
+            policies = policies.filter(organization=organization)
+        policies = policies.filter(is_active=True).order_by("priority_order", "name")
+
+    evaluations = [
+        evaluate_policy_conditions(
+            item,
+            amount=parsed_amount,
+            category=category,
+            priority=priority,
+            risk_level=risk_level,
+        )
+        for item in policies
+    ]
+    matched_policy = next(
+        (item for item in evaluations if item["matched"]),
+        None,
+    )
+
+    return {
+        "inputs": {
+            "amount": parsed_amount,
+            "category": category,
+            "priority": priority,
+            "risk_level": risk_level,
+        },
+        "matched_policy": matched_policy,
+        "evaluations": evaluations,
+    }
+
+
 @transaction.atomic
 def apply_policy_to_request(document_request):
     """

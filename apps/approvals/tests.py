@@ -2,14 +2,19 @@ from django.test import TestCase
 
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import (
+    ApprovalPolicy,
     ApprovalStepStatus,
     ApprovalWorkflow,
     ApprovalWorkflowStep,
     DocumentRequest,
+    RequestCategory,
+    RequestPriority,
     RequestStatus,
+    RiskLevel,
 )
 from apps.approvals.services.action_engine import approve_current_step
 from apps.approvals.services.workflow_engine import generate_approval_steps_for_request
+from apps.approvals.services.policy_engine import simulate_policy_rules
 from apps.organizations.models import Organization
 
 
@@ -133,3 +138,36 @@ class ParallelApprovalWorkflowTests(TestCase):
         self.assertEqual(self.document_request.workflow_version, original_version)
         self.assertEqual(self.document_request.workflow_snapshot, original_snapshot)
         self.assertEqual(original_step_versions, {original_version})
+
+
+class PolicySimulationTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="Policy Simulation Org",
+            email="policy-simulation@example.com",
+        )
+        self.policy = ApprovalPolicy.objects.create(
+            organization=self.organization,
+            name="High Risk Purchase",
+            category=RequestCategory.PURCHASE,
+            min_amount=1000,
+            risk_level=RiskLevel.HIGH,
+            priority=RequestPriority.HIGH,
+            is_active=False,
+        )
+
+    def test_simulation_can_test_inactive_policy_without_writing_history(self):
+        result = simulate_policy_rules(
+            self.organization,
+            amount="2500",
+            category=RequestCategory.PURCHASE,
+            priority=RequestPriority.HIGH,
+            risk_level=RiskLevel.HIGH,
+            policy=self.policy,
+        )
+
+        self.assertTrue(result["matched_policy"]["matched"])
+        self.assertEqual(result["matched_policy"]["policy_id"], self.policy.id)
+        self.assertFalse(
+            self.organization.document_requests.exists()
+        )

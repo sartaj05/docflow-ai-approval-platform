@@ -8,6 +8,7 @@ from apps.accounts.models import UserRole
 from apps.approvals.forms import (
     ApprovalDelegationForm,
     ApprovalPolicyForm,
+    PolicySimulationForm,
     ApprovalRejectForm,
     ApprovalReminderForm,
     ApprovalStepActionForm,
@@ -66,7 +67,10 @@ from apps.approvals.services.discussion_service import (
     get_mention_users_for_request,
     notify_discussion_comment_created,
 )
-from apps.approvals.services.policy_engine import apply_policy_to_request
+from apps.approvals.services.policy_engine import (
+    apply_policy_to_request,
+    simulate_policy_rules,
+)
 from apps.approvals.services.reminder_engine import (
     can_send_reminder_for_step,
     send_approval_reminder,
@@ -2021,6 +2025,8 @@ def policy_list(request):
         return redirect("dashboard:home")
 
     policies = get_scoped_policies(request.user).order_by("priority_order", "name")
+    total_count = policies.count()
+    active_count = policies.filter(is_active=True).count()
 
     return render(
         request,
@@ -2029,6 +2035,52 @@ def policy_list(request):
             "page_title": "Approval Policies",
             "policies": policies,
             "can_manage": can_manage_policies(request.user),
+            "total_count": total_count,
+            "active_count": active_count,
+        },
+    )
+
+
+@login_required
+def policy_simulation(request):
+    if not can_manage_policies(request.user):
+        messages.error(request, "Only organization admins can simulate approval policies.")
+        return redirect("approvals:policy_list")
+
+    organization = get_user_organization(request.user)
+    initial = {}
+    selected_policy_id = request.GET.get("policy")
+    if selected_policy_id and selected_policy_id.isdigit():
+        if get_scoped_policies(request.user).filter(pk=int(selected_policy_id)).exists():
+            initial["policy"] = int(selected_policy_id)
+
+    form = PolicySimulationForm(
+        request.POST or None,
+        initial=initial,
+        organization=organization,
+    )
+    simulation = None
+
+    if request.method == "POST" and form.is_valid():
+        try:
+            simulation = simulate_policy_rules(
+                organization,
+                amount=form.cleaned_data["amount"],
+                category=form.cleaned_data["category"],
+                priority=form.cleaned_data["priority"],
+                risk_level=form.cleaned_data["risk_level"],
+                policy=form.cleaned_data["policy"],
+            )
+        except ValueError as error:
+            form.add_error("amount", str(error))
+
+    return render(
+        request,
+        "approvals/policy_simulation.html",
+        {
+            "page_title": "Policy Simulation",
+            "form": form,
+            "simulation": simulation,
         },
     )
 

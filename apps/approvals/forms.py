@@ -2,16 +2,19 @@ from django import forms
 
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import (
+    ApprovalPolicy,
     ApprovalWorkflow,
     ApprovalWorkflowStep,
     DocumentRequest,
+    RequestCategory,
     RequestDiscussionComment,
+    RequestPriority,
+    RiskLevel,
 )
 from django.utils import timezone
 from apps.approvals.models import ApprovalDelegation
 from decimal import Decimal
 from django import forms
-from apps.approvals.models import ApprovalPolicy
 class DocumentRequestForm(forms.ModelForm):
     class Meta:
         model = DocumentRequest
@@ -615,6 +618,48 @@ class ApprovalReminderForm(forms.Form):
             }
         ),
     )    
+class PolicySimulationForm(forms.Form):
+    policy = forms.ModelChoiceField(
+        required=False,
+        queryset=ApprovalPolicy.objects.none(),
+        empty_label="All active policies (by priority)",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    amount = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0"),
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "placeholder": "Example: 125000",
+            }
+        ),
+    )
+    category = forms.ChoiceField(
+        required=False,
+        choices=[("", "Any category")] + list(RequestCategory.choices),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    priority = forms.ChoiceField(
+        required=False,
+        choices=[("", "Any priority")] + list(RequestPriority.choices),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    risk_level = forms.ChoiceField(
+        required=False,
+        choices=[("", "Any risk level")] + list(RiskLevel.choices),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, organization=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if organization:
+            self.fields["policy"].queryset = ApprovalPolicy.objects.filter(
+                organization=organization,
+            ).order_by("priority_order", "name")
+
+
 class ApprovalPolicyForm(forms.ModelForm):
     fixed_approver = forms.ModelChoiceField(
         required=False,

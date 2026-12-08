@@ -117,6 +117,7 @@ urlpatterns = [
     # Approval Policies
     # ==============================
     path("policies/", views.policy_list, name="policy_list"),
+    path("policies/simulate/", views.policy_simulation, name="policy_simulation"),
     path("policies/create/", views.policy_create, name="policy_create"),
     path("policies/<int:pk>/edit/", views.policy_update, name="policy_update"),
     path("policies/<int:pk>/delete/", views.policy_delete, name="policy_delete"),

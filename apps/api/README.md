@@ -50,6 +50,7 @@ Authenticated API users are limited to 120 requests per minute. Token issue and 
 | GET | /delegation-candidates/ | List eligible users for approval delegation |
 | GET | /policies/ | Read organization approval policy rules |
 | GET | /policy-evaluations/ | Read paginated policy evaluation history; optional request_id filter |
+| POST | /policies/simulate/ | Simulate policy conditions without changing a request or policy |
 | GET | /requests/{id}/watchers/ | List active watchers on an authorized request |
 | GET, PATCH | /requests/{id}/watch/preferences/ | Read or update your watcher notification settings |
 | GET | /requests/{id}/certificate/ | Read the approved request's certificate metadata |

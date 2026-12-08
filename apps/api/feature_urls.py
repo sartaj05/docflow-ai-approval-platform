@@ -14,6 +14,7 @@ from apps.api.discussion_reply_view import RequestDiscussionReplyView
 from apps.api.global_search_view import GlobalSearchAPIView
 from apps.api.policy_catalog_view import PolicyCatalogAPIView
 from apps.api.policy_evaluations_view import PolicyEvaluationHistoryAPIView
+from apps.api.policy_simulation_view import PolicySimulationAPIView
 from apps.api.profile_read_view import CurrentProfileView
 from apps.api.profile_update_view import CurrentProfileUpdateView
 from apps.api.request_audit_view import RequestAuditHistoryView
@@ -39,6 +40,7 @@ urlpatterns = [
     path("delegation-candidates/", DelegationCandidatesAPIView.as_view(), name="delegation-candidates-api"),
     path("policies/", PolicyCatalogAPIView.as_view(), name="policy-catalog-api"),
     path("policy-evaluations/", PolicyEvaluationHistoryAPIView.as_view(), name="policy-evaluations-api"),
+    path("policies/simulate/", PolicySimulationAPIView.as_view(), name="policy-simulation-api"),
     path("requests/<int:pk>/watchers/", RequestWatchersAPIView.as_view(), name="request-watchers-api"),
     path("requests/<int:pk>/watch/preferences/", RequestWatchPreferencesAPIView.as_view(), name="request-watch-preferences-api"),
     path("requests/<int:pk>/certificate/", RequestCertificateMetadataAPIView.as_view(), name="request-certificate-metadata"),

@@ -12,6 +12,12 @@
     </div>
 
     <div class="d-flex gap-2 flex-wrap">
+        {% if can_manage %}
+            <a href="{% url 'approvals:policy_simulation' %}" class="btn btn-outline-primary">
+                Simulate Rules
+            </a>
+        {% endif %}
+
         <a href="{% url 'approvals:policy_evaluation_history' %}" class="btn btn-light">
             Evaluation History
         </a>
@@ -157,6 +163,10 @@
 
                             <td class="text-end">
                                 {% if can_manage %}
+                                    <a href="{% url 'approvals:policy_simulation' %}?policy={{ policy.pk }}" class="btn btn-sm btn-outline-info">
+                                        Simulate
+                                    </a>
+
                                     <a href="{% url 'approvals:policy_update' policy.pk %}" class="btn btn-sm btn-outline-primary">
                                         Edit
                                     </a>

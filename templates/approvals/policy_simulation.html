@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Rules Engine</p>
+        <h1>Policy Simulation</h1>
+        <p class="page-subtitle">
+            Test amount, category, priority, and risk inputs without changing a request or policy.
+        </p>
+    </div>
+
+    <a href="{% url 'approvals:policy_list' %}" class="btn btn-light">Back to Policies</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="panel-card">
+            <div class="panel-card-header">
+                <div>
+                    <h5>Test Inputs</h5>
+                    <p>Choose a policy to test it directly, or evaluate all active policies in priority order.</p>
+                </div>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label class="form-label">Policy</label>
+                    {{ form.policy }}
+                    {% if form.policy.errors %}<div class="text-danger small">{{ form.policy.errors|striptags }}</div>{% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Amount</label>
+                    {{ form.amount }}
+                    <div class="form-text">Leave blank to test policies without amount conditions.</div>
+                    {% if form.amount.errors %}<div class="text-danger small">{{ form.amount.errors|striptags }}</div>{% endif %}
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Category</label>
+                        {{ form.category }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Priority</label>
+                        {{ form.priority }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Risk Level</label>
+                        {{ form.risk_level }}
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Run Simulation</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        {% if simulation %}
+            {% if simulation.matched_policy %}
+                <div class="alert alert-success">
+                    <strong>Matched:</strong> {{ simulation.matched_policy.policy_name }}
+                    <span class="small">(priority {{ simulation.matched_policy.priority_order }})</span>
+                </div>
+            {% else %}
+                <div class="alert alert-warning">No policy matched these inputs.</div>
+            {% endif %}
+
+            <div class="panel-card">
+                <div class="panel-card-header">
+                    <h5>Evaluation Details</h5>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table modern-table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Policy</th>
+                                <th>Order</th>
+                                <th>Result</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for evaluation in simulation.evaluations %}
+                                <tr>
+                                    <td>{{ evaluation.policy_name }}</td>
+                                    <td>{{ evaluation.priority_order }}</td>
+                                    <td>
+                                        {% if evaluation.matched %}
+                                            <span class="status-badge status-approved">Matched</span>
+                                        {% else %}
+                                            <span class="status-badge status-draft">Not matched</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="small">
+                                        {% if evaluation.actions.workflow %}Workflow: {{ evaluation.actions.workflow }}<br>{% endif %}
+                                        {% if evaluation.actions.set_priority %}Priority: {{ evaluation.actions.set_priority }}<br>{% endif %}
+                                        {% if evaluation.actions.fixed_approver %}Approver: {{ evaluation.actions.fixed_approver }}{% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">?</div>
+                <h5>Ready to simulate</h5>
+                <p>Run a simulation to see exactly which conditions match and which policy would win.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
