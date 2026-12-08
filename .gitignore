@@ -9,6 +9,7 @@ __pycache__/
 *$py.class
 venv/
 .venv/
+.venv-ai/
 env/
 ENV/
 build/
