@@ -81,6 +81,71 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchWorkflows(String token) async {
+    final response = await _client.get(
+      _endpoint('workflows/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDepartments(String token) async {
+    final response = await _client.get(
+      _endpoint('departments/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createRequest({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateRequest({
+    required String token,
+    required int id,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('requests/$id/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> submitRequest({
+    required String token,
+    required int id,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$id/submit/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> cancelRequest({
+    required String token,
+    required int id,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$id/cancel/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<void> revokeToken(String token) async {
     final response = await _client.delete(
       _endpoint('auth/token/'),
@@ -116,6 +181,11 @@ class ApiClient {
     'Authorization': 'Token $token',
   };
 
+  Map<String, String> _jsonTokenHeaders(String token) => {
+    ..._tokenHeaders(token),
+    'Content-Type': 'application/json',
+  };
+
   Map<String, dynamic> _decodeMap(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw _exceptionFrom(response);
@@ -130,6 +200,22 @@ class ApiClient {
     }
 
     return decoded;
+  }
+
+  List<Map<String, dynamic>> _decodeList(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        message: 'The server returned an unexpected list response.',
+      );
+    }
+
+    return decoded.whereType<Map<String, dynamic>>().toList(growable: false);
   }
 
   ApiException _exceptionFrom(http.Response response) {

@@ -109,6 +109,69 @@ void main() {
 
     expect(result['id'], 42);
   });
+
+  test('sends the request creation payload as JSON', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/requests/');
+      expect(request.headers['authorization'], 'Token session-token');
+      expect(request.headers['content-type'], 'application/json');
+      expect(jsonDecode((request as http.Request).body), {
+        'title': 'Laptop purchase',
+        'category': 'PURCHASE',
+        'priority': 'HIGH',
+        'description': 'For the design team.',
+        'department': 4,
+        'workflow': 8,
+      });
+      return http.Response(jsonEncode({'id': 42}), 201);
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.createRequest(
+      token: 'session-token',
+      payload: {
+        'title': 'Laptop purchase',
+        'category': 'PURCHASE',
+        'priority': 'HIGH',
+        'description': 'For the design team.',
+        'department': 4,
+        'workflow': 8,
+      },
+    );
+
+    expect(result['id'], 42);
+  });
+
+  test('uses the backend lifecycle endpoints', () async {
+    final calls = <String>[];
+    final client = _FakeHttpClient((request) {
+      calls.add('${request.method} ${request.url.path}');
+      expect(request.headers['authorization'], 'Token session-token');
+      return http.Response(jsonEncode({'id': 42}), 200);
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    await apiClient.updateRequest(
+      token: 'session-token',
+      id: 42,
+      payload: {'title': 'Updated'},
+    );
+    await apiClient.submitRequest(token: 'session-token', id: 42);
+    await apiClient.cancelRequest(token: 'session-token', id: 42);
+
+    expect(calls, [
+      'PATCH /api/v1/requests/42/',
+      'POST /api/v1/requests/42/submit/',
+      'POST /api/v1/requests/42/cancel/',
+    ]);
+  });
 }
 
 class _FakeHttpClient extends http.BaseClient {

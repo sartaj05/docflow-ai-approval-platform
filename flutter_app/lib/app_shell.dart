@@ -11,11 +11,13 @@ class AppShell extends StatefulWidget {
     this.displayName,
     this.onLogout,
     this.requestsRepository,
+    this.currentUserId,
   });
 
   final String? displayName;
   final Future<void> Function()? onLogout;
   final RequestsRepository? requestsRepository;
+  final int? currentUserId;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -196,7 +198,10 @@ class _AppShellState extends State<AppShell> {
         label: 'Requests',
         icon: Icons.description_outlined,
         selectedIcon: Icons.description,
-        page: RequestsPage(repository: repository),
+        page: RequestsPage(
+          repository: repository,
+          currentUserId: widget.currentUserId,
+        ),
       );
     }
     return destinations;

@@ -161,6 +161,68 @@ class ApprovalRequestDetail extends ApprovalRequestSummary {
   }
 }
 
+class WorkflowOption {
+  const WorkflowOption({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.description,
+    required this.version,
+    required this.stepCount,
+  });
+
+  final int id;
+  final String name;
+  final String category;
+  final String description;
+  final int version;
+  final int stepCount;
+
+  factory WorkflowOption.fromJson(Map<String, dynamic> json) {
+    return WorkflowOption(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      category: _asString(json['category']),
+      description: _asString(json['description']),
+      version: _asInt(json['version']),
+      stepCount: _asInt(json['step_count']),
+    );
+  }
+}
+
+class DepartmentOption {
+  const DepartmentOption({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.headName,
+  });
+
+  final int id;
+  final String name;
+  final String description;
+  final String? headName;
+
+  factory DepartmentOption.fromJson(Map<String, dynamic> json) {
+    return DepartmentOption(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      description: _asString(json['description']),
+      headName: _asNullableString(json['head_name']),
+    );
+  }
+}
+
+class RequestFormOptions {
+  const RequestFormOptions({
+    required this.workflows,
+    required this.departments,
+  });
+
+  final List<WorkflowOption> workflows;
+  final List<DepartmentOption> departments;
+}
+
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
 
 int? _asNullableInt(Object? value) {

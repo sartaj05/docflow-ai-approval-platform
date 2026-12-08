@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../data/request_models.dart';
 import '../data/requests_repository.dart';
+import 'request_form_page.dart';
 
 class RequestsPage extends StatefulWidget {
-  const RequestsPage({super.key, required this.repository});
+  const RequestsPage({super.key, required this.repository, this.currentUserId});
 
   final RequestsRepository repository;
+  final int? currentUserId;
 
   @override
   State<RequestsPage> createState() => _RequestsPageState();
@@ -37,6 +39,7 @@ class _RequestsPageState extends State<RequestsPage> {
                 future: _requestsFuture,
                 onRetry: _setRequestsFuture,
                 onOpen: _openDetail,
+                onCreate: _openCreate,
               ),
             ),
           ),
@@ -59,6 +62,15 @@ class _RequestsPageState extends State<RequestsPage> {
     setState(() => _requestsFuture = widget.repository.fetchRequests());
   }
 
+  Future<void> _openCreate() async {
+    final created = await Navigator.of(context).push<ApprovalRequestDetail>(
+      MaterialPageRoute<ApprovalRequestDetail>(
+        builder: (_) => RequestFormPage(repository: widget.repository),
+      ),
+    );
+    if (created != null && mounted) _setRequestsFuture();
+  }
+
   Future<void> _openDetail(ApprovalRequestSummary request) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -66,6 +78,7 @@ class _RequestsPageState extends State<RequestsPage> {
           repository: widget.repository,
           requestId: request.id,
           requestNumber: request.requestNumber,
+          currentUserId: widget.currentUserId,
         ),
       ),
     );
@@ -77,11 +90,13 @@ class _RequestsContent extends StatelessWidget {
     required this.future,
     required this.onRetry,
     required this.onOpen,
+    required this.onCreate,
   });
 
   final Future<RequestPage> future;
   final VoidCallback onRetry;
   final ValueChanged<ApprovalRequestSummary> onOpen;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -105,13 +120,13 @@ class _RequestsContent extends StatelessWidget {
 
         final page = snapshot.data;
         if (page == null || page.results.isEmpty) {
-          return const _EmptyRequests();
+          return _EmptyRequests(onCreate: onCreate);
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _RequestsHeader(count: page.count),
+            _RequestsHeader(count: page.count, onCreate: onCreate),
             const SizedBox(height: 20),
             for (final request in page.results) ...[
               _RequestCard(request: request, onTap: () => onOpen(request)),
@@ -125,9 +140,10 @@ class _RequestsContent extends StatelessWidget {
 }
 
 class _RequestsHeader extends StatelessWidget {
-  const _RequestsHeader({required this.count});
+  const _RequestsHeader({required this.count, required this.onCreate});
 
   final int count;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -135,18 +151,36 @@ class _RequestsHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Requests',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Approval requests visible in your organization workspace.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Requests',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Approval requests visible in your organization workspace.',
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add),
+              label: const Text('New request'),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Chip(
@@ -260,11 +294,13 @@ class RequestDetailPage extends StatefulWidget {
     required this.repository,
     required this.requestId,
     this.requestNumber,
+    this.currentUserId,
   });
 
   final RequestsRepository repository;
   final int requestId;
   final String? requestNumber;
+  final int? currentUserId;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -272,6 +308,8 @@ class RequestDetailPage extends StatefulWidget {
 
 class _RequestDetailPageState extends State<RequestDetailPage> {
   late Future<ApprovalRequestDetail> _requestFuture;
+  String? _actionError;
+  bool _actionInProgress = false;
 
   @override
   void initState() {
@@ -304,17 +342,104 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           if (request == null) {
             return const Center(child: Text('Request was not found.'));
           }
-          return _RequestDetailContent(request: request);
+          return _RequestDetailContent(
+            request: request,
+            canManage:
+                request.createdById != null &&
+                request.createdById == widget.currentUserId,
+            actionError: _actionError,
+            actionInProgress: _actionInProgress,
+            onEdit: () => _editRequest(request),
+            onSubmit: () => _runAction(
+              action: () => widget.repository.submitRequest(request.id),
+            ),
+            onCancel: () => _runAction(
+              action: () => widget.repository.cancelRequest(request.id),
+            ),
+          );
         },
       ),
     );
   }
+
+  Future<void> _editRequest(ApprovalRequestDetail request) async {
+    final updated = await Navigator.of(context).push<ApprovalRequestDetail>(
+      MaterialPageRoute<ApprovalRequestDetail>(
+        builder: (_) => RequestFormPage(
+          repository: widget.repository,
+          initialRequest: request,
+        ),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _actionError = null;
+        _requestFuture = Future.value(updated);
+      });
+    }
+  }
+
+  Future<void> _runAction({
+    required Future<ApprovalRequestDetail> Function() action,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm action'),
+        content: const Text('Continue with this request action?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _actionError = null;
+      _actionInProgress = true;
+    });
+    try {
+      final updated = await action();
+      if (!mounted) return;
+      setState(() {
+        _actionInProgress = false;
+        _requestFuture = Future.value(updated);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _actionInProgress = false;
+        _actionError = _errorMessage(error);
+      });
+    }
+  }
 }
 
 class _RequestDetailContent extends StatelessWidget {
-  const _RequestDetailContent({required this.request});
+  const _RequestDetailContent({
+    required this.request,
+    required this.canManage,
+    required this.actionError,
+    required this.actionInProgress,
+    required this.onEdit,
+    required this.onSubmit,
+    required this.onCancel,
+  });
 
   final ApprovalRequestDetail request;
+  final bool canManage;
+  final String? actionError;
+  final bool actionInProgress;
+  final VoidCallback onEdit;
+  final VoidCallback onSubmit;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -328,6 +453,17 @@ class _RequestDetailContent extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _DetailSummaryCard(request: request),
+                if (canManage) ...[
+                  const SizedBox(height: 16),
+                  _RequestActionPanel(
+                    request: request,
+                    error: actionError,
+                    inProgress: actionInProgress,
+                    onEdit: onEdit,
+                    onSubmit: onSubmit,
+                    onCancel: onCancel,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _DetailSection(
                   title: 'Description',
@@ -392,6 +528,88 @@ class _RequestDetailContent extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RequestActionPanel extends StatelessWidget {
+  const _RequestActionPanel({
+    required this.request,
+    required this.error,
+    required this.inProgress,
+    required this.onEdit,
+    required this.onSubmit,
+    required this.onCancel,
+  });
+
+  final ApprovalRequestDetail request;
+  final String? error;
+  final bool inProgress;
+  final VoidCallback onEdit;
+  final VoidCallback onSubmit;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDraft = request.status == 'DRAFT';
+    final canCancel = const {
+      'DRAFT',
+      'SUBMITTED',
+      'IN_REVIEW',
+    }.contains(request.status);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Request actions',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (isDraft)
+                  OutlinedButton.icon(
+                    onPressed: inProgress ? null : onEdit,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit draft'),
+                  ),
+                if (isDraft)
+                  FilledButton.icon(
+                    onPressed: inProgress ? null : onSubmit,
+                    icon: inProgress
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send_outlined),
+                    label: const Text('Submit for approval'),
+                  ),
+                if (canCancel)
+                  OutlinedButton.icon(
+                    onPressed: inProgress ? null : onCancel,
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('Cancel request'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -590,14 +808,16 @@ class _RequestMeta extends StatelessWidget {
 }
 
 class _EmptyRequests extends StatelessWidget {
-  const _EmptyRequests();
+  const _EmptyRequests({required this.onCreate});
+
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _RequestsHeader(count: 0),
+        _RequestsHeader(count: 0, onCreate: onCreate),
         const SizedBox(height: 20),
         Card(
           child: Padding(

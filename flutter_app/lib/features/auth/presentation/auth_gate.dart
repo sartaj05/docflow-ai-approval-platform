@@ -40,6 +40,7 @@ class _AuthGateState extends State<AuthGate> {
           apiClient: widget.repository.apiClient,
           token: session.token,
         ),
+        currentUserId: session.profile.id,
       );
     }
 

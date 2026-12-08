@@ -68,6 +68,47 @@ void main() {
     expect(find.text('Purchase a laptop for the design team.'), findsOneWidget);
     expect(find.text('Laptop purchase request.'), findsOneWidget);
   });
+
+  testWidgets('allows the request creator to submit a draft', (tester) async {
+    var submitCalled = false;
+    final repository = RequestsRepository(
+      apiClient: ApiClient(
+        client: _FakeHttpClient((request) {
+          if (request.url.path.endsWith('/submit/')) {
+            submitCalled = true;
+            return http.Response(
+              jsonEncode({..._requestDetailJson(), 'status': 'SUBMITTED'}),
+              200,
+            );
+          }
+          return http.Response(jsonEncode(_requestDetailJson()), 200);
+        }),
+        baseUrl: 'http://localhost/api/v1',
+      ),
+      token: 'session-token',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequestDetailPage(
+          repository: repository,
+          requestId: 42,
+          requestNumber: 'REQ-00042',
+          currentUserId: 7,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Submit for approval'), findsOneWidget);
+    await tester.tap(find.text('Submit for approval'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(submitCalled, isTrue);
+    expect(find.text('Submitted'), findsNWidgets(2));
+  });
 }
 
 Map<String, dynamic> _requestJson() {
@@ -87,6 +128,25 @@ Map<String, dynamic> _requestJson() {
     'submitted_at': '2026-12-08T09:15:00Z',
     'approved_at': null,
     'rejected_at': null,
+  };
+}
+
+Map<String, dynamic> _requestDetailJson() {
+  return {
+    ..._requestJson(),
+    'status': 'DRAFT',
+    'description': 'Purchase a laptop for the design team.',
+    'current_step': 0,
+    'updated_at': '2026-12-08T10:30:00Z',
+    'ai_summary': '',
+    'ai_category': '',
+    'ai_extracted_data': {},
+    'risk_notes': '',
+    'organization_id': 1,
+    'department_id': 2,
+    'workflow_id': 3,
+    'workflow_snapshot': {},
+    'created_by_id': 7,
   };
 }
 
