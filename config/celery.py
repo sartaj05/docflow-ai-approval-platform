@@ -1,11 +1,12 @@
 import os
 
 from celery import Celery
+from decouple import config
 
 
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
-    "config.settings.prod",
+    config("DJANGO_SETTINGS_MODULE", default="config.settings.dev"),
 )
 
 app = Celery("docflow_ai")
