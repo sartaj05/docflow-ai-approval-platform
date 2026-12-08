@@ -110,3 +110,26 @@ class ParallelApprovalWorkflowTests(TestCase):
         approve_current_step(steps[2], self.final_approver)
         self.document_request.refresh_from_db()
         self.assertEqual(self.document_request.status, RequestStatus.APPROVED)
+
+    def test_request_keeps_workflow_version_snapshot_after_workflow_changes(self):
+        generate_approval_steps_for_request(self.document_request)
+        self.document_request.refresh_from_db()
+        original_version = self.document_request.workflow_version
+        original_snapshot = self.document_request.workflow_snapshot
+        original_step_versions = set(
+            self.document_request.approval_steps.values_list(
+                "workflow_version",
+                flat=True,
+            )
+        )
+
+        workflow_step = self.workflow.steps.get(step_order=1)
+        workflow_step.sla_hours = 48
+        workflow_step.save()
+        self.workflow.refresh_from_db()
+
+        self.assertGreater(self.workflow.version, original_version)
+        self.document_request.refresh_from_db()
+        self.assertEqual(self.document_request.workflow_version, original_version)
+        self.assertEqual(self.document_request.workflow_snapshot, original_snapshot)
+        self.assertEqual(original_step_versions, {original_version})

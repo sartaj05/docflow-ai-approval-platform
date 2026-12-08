@@ -75,6 +75,8 @@ class ApprovalWorkflow(models.Model):
 
     is_active = models.BooleanField(default=True)
 
+    version = models.PositiveIntegerField(default=1)
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -200,6 +202,10 @@ class DocumentRequest(models.Model):
         blank=True,
         null=True,
     )
+
+    workflow_version = models.PositiveIntegerField(default=0)
+
+    workflow_snapshot = models.JSONField(default=dict, blank=True)
 
     title = models.CharField(max_length=255)
 
@@ -340,6 +346,8 @@ class ApprovalStep(models.Model):
     step_order = models.PositiveIntegerField()
 
     parallel_group = models.PositiveIntegerField(default=0)
+
+    workflow_version = models.PositiveIntegerField(default=0)
 
     assigned_to = models.ForeignKey(
         settings.AUTH_USER_MODEL,

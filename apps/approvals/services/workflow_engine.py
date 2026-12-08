@@ -60,6 +60,37 @@ def get_next_stage_steps(document_request, completed_step):
         ).order_by("step_order")
 
     return document_request.approval_steps.filter(pk=next_step.pk)
+
+
+def build_workflow_snapshot(workflow):
+    """Return the immutable workflow definition captured by a request."""
+
+    steps = []
+    for step in workflow.steps.select_related("approver_user").order_by("step_order"):
+        approver = step.approver_user
+        steps.append(
+            {
+                "step_order": step.step_order,
+                "parallel_group": step.parallel_group,
+                "role_required": step.role_required,
+                "approver_user_id": approver.id if approver else None,
+                "approver_name": approver.display_name if approver else None,
+                "department_based": step.department_based,
+                "sla_hours": step.sla_hours,
+                "reminder_before_hours": step.reminder_before_hours,
+                "is_final_step": step.is_final_step,
+            }
+        )
+
+    return {
+        "workflow_id": workflow.id,
+        "name": workflow.name,
+        "category": workflow.category,
+        "version": workflow.version,
+        "steps": steps,
+    }
+
+
 def find_assigned_approver(document_request, workflow_step):
     """
     Approver assignment priority:
@@ -161,9 +192,11 @@ def generate_approval_steps_for_request(document_request):
     if not workflow:
         raise ValueError("Approval workflow is required before submission.")
 
-    workflow_steps = workflow.steps.order_by("step_order")
+    workflow_steps = list(
+        workflow.steps.select_related("approver_user").order_by("step_order")
+    )
 
-    if not workflow_steps.exists():
+    if not workflow_steps:
         raise ValueError("Selected workflow does not have approval steps.")
 
     document_request.approval_steps.all().delete()
@@ -171,6 +204,8 @@ def generate_approval_steps_for_request(document_request):
     generated_steps = []
     now = timezone.now()
     policy_fixed_approver = get_latest_fixed_approver_from_policy(document_request)
+    workflow_snapshot = build_workflow_snapshot(workflow)
+    first_parallel_group = workflow_steps[0].parallel_group
 
     for index, workflow_step in enumerate(workflow_steps):
         assigned_user = find_assigned_approver(document_request, workflow_step)
@@ -179,7 +214,6 @@ def generate_approval_steps_for_request(document_request):
             assigned_user = policy_fixed_approver
 
         is_first_step = index == 0
-        first_parallel_group = workflow_steps.first().parallel_group
         if first_parallel_group:
             is_first_step = workflow_step.parallel_group == first_parallel_group
 
@@ -190,6 +224,7 @@ def generate_approval_steps_for_request(document_request):
             assigned_to=assigned_user,
             role_required=workflow_step.role_required,
             parallel_group=workflow_step.parallel_group,
+            workflow_version=workflow.version,
             status=ApprovalStepStatus.PENDING,
             is_current=is_first_step,
             due_at=now + timezone.timedelta(hours=workflow_step.sla_hours),
@@ -204,10 +239,14 @@ def generate_approval_steps_for_request(document_request):
 
     document_request.status = RequestStatus.IN_REVIEW
     document_request.current_step = first_step.step_order
+    document_request.workflow_version = workflow.version
+    document_request.workflow_snapshot = workflow_snapshot
     document_request.save(
         update_fields=[
             "status",
             "current_step",
+            "workflow_version",
+            "workflow_snapshot",
             "updated_at",
         ]
     )

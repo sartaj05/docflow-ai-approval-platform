@@ -21,6 +21,7 @@ class ApprovalWorkflowStepInline(admin.TabularInline):
 
     fields = [
         "step_order",
+        "parallel_group",
         "role_required",
         "approver_user",
         "department_based",
@@ -41,6 +42,7 @@ class ApprovalWorkflowAdmin(admin.ModelAdmin):
         "organization",
         "category",
         "is_active",
+        "version",
         "step_count",
         "created_at",
     ]
@@ -59,6 +61,7 @@ class ApprovalWorkflowAdmin(admin.ModelAdmin):
     ]
 
     readonly_fields = [
+        "version",
         "created_at",
         "updated_at",
     ]
@@ -78,6 +81,7 @@ class ApprovalWorkflowStepAdmin(admin.ModelAdmin):
     list_display = [
         "workflow",
         "step_order",
+        "parallel_group",
         "role_required",
         "approver_user",
         "department_based",
@@ -95,6 +99,7 @@ class ApprovalWorkflowStepAdmin(admin.ModelAdmin):
 
     list_filter = [
         "role_required",
+        "parallel_group",
         "department_based",
         "is_final_step",
         "sla_hours",
@@ -115,6 +120,7 @@ class DocumentRequestAdmin(admin.ModelAdmin):
         "organization",
         "department",
         "workflow",
+        "workflow_version",
         "created_by",
         "category",
         "priority",
@@ -146,6 +152,8 @@ class DocumentRequestAdmin(admin.ModelAdmin):
     ]
 
     readonly_fields = [
+        "workflow_version",
+        "workflow_snapshot",
         "submitted_at",
         "approved_at",
         "rejected_at",
@@ -168,6 +176,8 @@ class DocumentRequestAdmin(admin.ModelAdmin):
                     "organization",
                     "department",
                     "workflow",
+                    "workflow_version",
+                    "workflow_snapshot",
                     "created_by",
                     "title",
                     "category",
@@ -210,6 +220,7 @@ class ApprovalStepAdmin(admin.ModelAdmin):
     list_display = [
         "request",
         "step_order",
+        "workflow_version",
         "assigned_to",
         "role_required",
         "status",
@@ -240,6 +251,7 @@ class ApprovalStepAdmin(admin.ModelAdmin):
     ]
 
     readonly_fields = [
+        "workflow_version",
         "created_at",
         "updated_at",
     ]
@@ -258,6 +270,8 @@ class ApprovalStepAdmin(admin.ModelAdmin):
                     "request",
                     "workflow_step",
                     "step_order",
+                    "parallel_group",
+                    "workflow_version",
                     "assigned_to",
                     "role_required",
                     "status",

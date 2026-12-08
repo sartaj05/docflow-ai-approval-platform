@@ -24,6 +24,7 @@ class RequestListSerializer(serializers.ModelSerializer):
             "department_name",
             "created_by_name",
             "workflow_name",
+            "workflow_version",
             "created_at",
             "submitted_at",
             "approved_at",
@@ -57,6 +58,8 @@ class RequestDetailSerializer(RequestListSerializer):
             "organization_id",
             "department_id",
             "workflow_id",
+            "workflow_version",
+            "workflow_snapshot",
             "created_by_id",
             "updated_at",
         ]
@@ -86,7 +89,15 @@ class WorkflowOptionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ApprovalWorkflow
-        fields = ["id", "name", "category", "description", "step_count", "steps"]
+        fields = [
+            "id",
+            "name",
+            "category",
+            "description",
+            "version",
+            "step_count",
+            "steps",
+        ]
 
 
 class DepartmentOptionSerializer(serializers.ModelSerializer):
