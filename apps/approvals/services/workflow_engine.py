@@ -67,7 +67,9 @@ def build_workflow_snapshot(workflow):
     """Return the immutable workflow definition captured by a request."""
 
     steps = []
-    for step in workflow.steps.select_related("approver_user").order_by("step_order"):
+    for step in workflow.steps.select_related(
+        "approver_user", "fallback_approver"
+    ).order_by("step_order"):
         approver = step.approver_user
         steps.append(
             {
@@ -76,6 +78,12 @@ def build_workflow_snapshot(workflow):
                 "role_required": step.role_required,
                 "approver_user_id": approver.id if approver else None,
                 "approver_name": approver.display_name if approver else None,
+                "fallback_approver_user_id": step.fallback_approver_id,
+                "fallback_approver_name": (
+                    step.fallback_approver.display_name
+                    if step.fallback_approver_id
+                    else None
+                ),
                 "department_based": step.department_based,
                 "sla_hours": step.sla_hours,
                 "reminder_before_hours": step.reminder_before_hours,
@@ -139,6 +147,19 @@ def find_assigned_approver(document_request, workflow_step):
                     organization=organization,
                 )
 
+    if workflow_step.fallback_approver:
+        fallback_profile = getattr(workflow_step.fallback_approver, "profile", None)
+        if (
+            fallback_profile
+            and fallback_profile.organization_id == organization.id
+            and workflow_step.fallback_approver.is_active
+            and fallback_profile.is_active
+        ):
+            return resolve_delegated_approver(
+                user=workflow_step.fallback_approver,
+                organization=organization,
+            )
+
     role_user_profile = (
         organization.user_profiles.select_related("user")
         .filter(
@@ -195,7 +216,9 @@ def generate_approval_steps_for_request(document_request):
         raise ValueError("Approval workflow is required before submission.")
 
     workflow_steps = list(
-        workflow.steps.select_related("approver_user").order_by("step_order")
+        workflow.steps.select_related(
+            "approver_user", "fallback_approver"
+        ).order_by("step_order")
     )
 
     if not workflow_steps:

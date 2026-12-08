@@ -79,6 +79,7 @@ class WorkflowStepOptionSerializer(serializers.ModelSerializer):
             "is_final_step",
             "condition_rules",
             "approver_name",
+            "fallback_approver_name",
         ]
 
     def get_approver_name(self, obj):

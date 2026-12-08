@@ -140,6 +140,15 @@ class ApprovalWorkflowStep(models.Model):
         help_text="Optional fixed approver for this workflow step.",
     )
 
+    fallback_approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="workflow_steps_fallback",
+        blank=True,
+        null=True,
+        help_text="Optional approver assigned when the primary approver escalates or is unavailable.",
+    )
+
     department_based = models.BooleanField(
         default=False,
         help_text="If enabled, system will assign the request department head.",

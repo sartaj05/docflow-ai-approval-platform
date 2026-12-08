@@ -16,6 +16,7 @@ from apps.approvals.services.action_engine import approve_current_step
 from apps.approvals.services.workflow_engine import generate_approval_steps_for_request
 from apps.approvals.services.policy_engine import simulate_policy_rules
 from apps.approvals.services.condition_engine import evaluate_condition_rules
+from apps.approvals.services.sla_engine import get_escalation_user
 from apps.organizations.models import Organization
 
 
@@ -161,6 +162,23 @@ class ParallelApprovalWorkflowTests(TestCase):
             self.document_request.approval_steps.filter(is_current=True).count(),
             1,
         )
+
+    def test_fallback_approver_is_selected_for_escalation(self):
+        fallback = User.objects.create_user(
+            username="fallback-approver",
+            email="fallback@example.com",
+            password="test-password",
+        )
+        fallback.profile.organization = self.organization
+        fallback.profile.role = UserRole.APPROVER
+        fallback.profile.save()
+        workflow_step = self.workflow.steps.get(step_order=3)
+        workflow_step.fallback_approver = fallback
+        workflow_step.save()
+
+        generate_approval_steps_for_request(self.document_request)
+        approval_step = self.document_request.approval_steps.get(step_order=3)
+        self.assertEqual(get_escalation_user(approval_step), fallback)
 
 
 class PolicySimulationTests(TestCase):

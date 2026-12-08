@@ -222,6 +222,13 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
         widget=forms.Select(attrs={"class": "form-select"}),
         label="Fixed Approver",
     )
+
+    fallback_approver = forms.ModelChoiceField(
+        required=False,
+        queryset=User.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Fallback Approver",
+    )
     condition_rules = forms.JSONField(
         required=False,
         widget=forms.Textarea(
@@ -241,6 +248,7 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
             "parallel_group",
             "role_required",
             "approver_user",
+            "fallback_approver",
             "department_based",
             "sla_hours",
             "reminder_before_hours",
@@ -306,7 +314,25 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
                 .order_by("full_name", "username")
             )
 
+            self.fields["fallback_approver"].queryset = (
+                User.objects.filter(
+                    profile__organization=organization,
+                    profile__role__in=[
+                        UserRole.ORG_ADMIN,
+                        UserRole.DEPARTMENT_HEAD,
+                        UserRole.APPROVER,
+                    ],
+                    profile__is_active=True,
+                    is_active=True,
+                )
+                .select_related("profile")
+                .order_by("full_name", "username")
+            )
+
             self.fields["approver_user"].label_from_instance = (
+                lambda user: f"{user.display_name} - {user.profile.get_role_display()}"
+            )
+            self.fields["fallback_approver"].label_from_instance = (
                 lambda user: f"{user.display_name} - {user.profile.get_role_display()}"
             )
 

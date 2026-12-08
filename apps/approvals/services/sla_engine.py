@@ -47,6 +47,19 @@ def get_escalation_user(approval_step):
     if not organization:
         return None
 
+    workflow_step = approval_step.workflow_step
+    fallback_user = workflow_step.fallback_approver if workflow_step else None
+    fallback_profile = getattr(fallback_user, "profile", None)
+    if (
+        fallback_user
+        and fallback_profile
+        and fallback_profile.organization_id == organization.id
+        and fallback_profile.is_active
+        and fallback_user.is_active
+        and fallback_user.id != approval_step.assigned_to_id
+    ):
+        return fallback_user
+
     if document_request.department and document_request.department.head:
         department_head = document_request.department.head
 
@@ -191,8 +204,10 @@ def process_sla_step(approval_step, now=None):
 
             approval_step.escalated_at = now
             approval_step.escalation_count = approval_step.escalation_count + 1
+            approval_step.assigned_to = escalation_user
             approval_step.save(
                 update_fields=[
+                    "assigned_to",
                     "escalated_at",
                     "escalation_count",
                     "updated_at",
