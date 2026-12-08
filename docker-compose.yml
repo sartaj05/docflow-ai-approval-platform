@@ -138,6 +138,22 @@ services:
       timeout: 5s
       retries: 5
 
+  ai_service:
+    build:
+      context: ./ai_service
+      dockerfile: Dockerfile
+    container_name: docflow_ai_service
+    restart: unless-stopped
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/health/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - docflow_network
+
   web:
     build:
       context: .
@@ -162,6 +178,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ai_service:
+        condition: service_healthy
     networks:
       - docflow_network
 
@@ -184,6 +202,8 @@ services:
         condition: service_healthy
       web:
         condition: service_started
+      ai_service:
+        condition: service_healthy
     networks:
       - docflow_network
 
@@ -206,6 +226,8 @@ services:
         condition: service_healthy
       web:
         condition: service_started
+      ai_service:
+        condition: service_healthy
     networks:
       - docflow_network
 
