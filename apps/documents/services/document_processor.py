@@ -16,11 +16,13 @@ def process_document_file(file_path, filename, language=None):
         return extract_text_from_pdf(file_path)
 
     if file_type in ["jpg", "jpeg", "png"]:
-        ocr_result = run_ocr_for_file(
-            file_path=file_path,
-            file_type=file_type,
-            language=language,
-        )
+        ocr_kwargs = {
+            "file_path": file_path,
+            "file_type": file_type,
+        }
+        if language:
+            ocr_kwargs["language"] = language
+        ocr_result = run_ocr_for_file(**ocr_kwargs)
 
         if ocr_result["success"]:
             confidence = ocr_result.get("confidence")
