@@ -1,5 +1,6 @@
 import tempfile
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -9,6 +10,10 @@ from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
 from apps.documents.models import DocumentAttachment
 from apps.documents.services.document_processor import process_document_file
+from apps.documents.services.word_extractor import (
+    extract_text_from_doc,
+    extract_text_from_docx,
+)
 from apps.organizations.models import Organization
 
 
@@ -103,3 +108,43 @@ class ImageOCRProcessingTests(TestCase):
             file_path="/tmp/invoice.png",
             file_type="png",
         )
+
+
+class WordDocumentProcessingTests(TestCase):
+    @patch("apps.documents.services.word_extractor.Document")
+    def test_docx_processing_extracts_paragraphs_and_tables(self, document_class):
+        document_class.return_value = SimpleNamespace(
+            paragraphs=[SimpleNamespace(text="Purchase request")],
+            tables=[
+                SimpleNamespace(
+                    rows=[
+                        SimpleNamespace(
+                            cells=[
+                                SimpleNamespace(text="Amount"),
+                                SimpleNamespace(text="1200"),
+                            ]
+                        )
+                    ]
+                )
+            ],
+        )
+
+        result = extract_text_from_docx("/tmp/request.docx")
+
+        self.assertTrue(result["success"])
+        self.assertIn("Purchase request", result["text"])
+        self.assertIn("Amount | 1200", result["text"])
+
+    @patch("apps.documents.services.word_extractor.subprocess.run")
+    def test_doc_processing_uses_configured_legacy_extractor(self, run):
+        run.return_value = SimpleNamespace(
+            returncode=0,
+            stdout="Legacy purchase request\nAmount: 1200\n",
+            stderr="",
+        )
+
+        result = extract_text_from_doc("/tmp/request.doc")
+
+        self.assertTrue(result["success"])
+        self.assertEqual(result["text"], "Legacy purchase request\nAmount: 1200")
+        run.assert_called_once()

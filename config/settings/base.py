@@ -539,3 +539,14 @@ POPPLER_PATH = config(
     "POPPLER_PATH",
     default="",
 )
+
+LEGACY_DOC_EXTRACTOR_COMMAND = config(
+    "LEGACY_DOC_EXTRACTOR_COMMAND",
+    default="antiword",
+)
+
+WORD_EXTRACTION_TIMEOUT = config(
+    "WORD_EXTRACTION_TIMEOUT",
+    default=30,
+    cast=int,
+)

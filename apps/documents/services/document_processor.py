@@ -2,6 +2,7 @@ from pathlib import Path
 
 from apps.documents.services.ocr_service import get_ocr_status, run_ocr_for_file
 from apps.documents.services.pdf_extractor import extract_text_from_pdf
+from apps.documents.services.word_extractor import extract_text_from_word_document
 
 
 def get_file_type(filename):
@@ -37,6 +38,16 @@ def process_document_file(file_path, filename):
             "ocr_confidence": ocr_result.get("confidence"),
             "ocr_status": "FAILED",
             "error": ocr_result.get("error", "OCR failed."),
+        }
+
+    if file_type in ["doc", "docx"]:
+        word_result = extract_text_from_word_document(file_path, filename)
+        return {
+            "text": word_result.get("text", ""),
+            "ocr_used": False,
+            "ocr_confidence": None,
+            "ocr_status": "NOT_REQUIRED",
+            "error": word_result.get("error", ""),
         }
 
     return {
