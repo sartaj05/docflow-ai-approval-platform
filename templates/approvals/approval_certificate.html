@@ -60,6 +60,8 @@
 
         .certificate-logo {
             max-height: 70px;
+            max-width: 100%;
+            object-fit: contain;
             margin-bottom: 12px;
         }
 
@@ -198,6 +200,30 @@
             max-width: 900px;
             margin: 20px auto;
             text-align: right;
+        }
+
+        @media screen and (max-width: 768px) {
+            .certificate-page {
+                margin: 16px;
+                padding: 24px;
+                border-radius: 20px;
+            }
+
+            .certificate-title {
+                font-size: 26px;
+            }
+
+            .signature-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .print-actions {
+                margin: 16px;
+            }
+
+            .print-actions .btn {
+                width: 100%;
+            }
         }
 
         @media print {
