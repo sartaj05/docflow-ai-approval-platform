@@ -1,10 +1,12 @@
 import logging
 
+from django.conf import settings
 from django.db import transaction
 
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.services.ai_client import AIServiceError, analyze_document_text
+from apps.documents.models import AIReviewStatus
 
 
 logger = logging.getLogger(__name__)
@@ -125,6 +127,22 @@ def save_ai_result_to_attachment(*, attachment, ai_data):
     attachment.ai_extracted_data = ai_data.get("extracted_fields", {})
     attachment.risk_level = ai_data.get("risk_level", "LOW")
     attachment.risk_notes = ai_data.get("risk_notes", "")
+    confidence = ai_data.get("confidence")
+    if confidence is not None:
+        confidence = float(confidence)
+        if confidence > 1:
+            confidence /= 100
+        confidence = min(max(confidence, 0), 1)
+    attachment.ai_confidence = confidence
+    threshold = getattr(settings, "AI_REVIEW_CONFIDENCE_THRESHOLD", 0.75)
+    attachment.ai_review_status = (
+        AIReviewStatus.PENDING
+        if confidence is not None and confidence < threshold
+        else AIReviewStatus.NOT_REQUIRED
+    )
+    attachment.ai_reviewed_by = None
+    attachment.ai_reviewed_at = None
+    attachment.ai_review_note = ""
     attachment.ai_processed = True
     attachment.processing_error = ""
 
@@ -135,6 +153,11 @@ def save_ai_result_to_attachment(*, attachment, ai_data):
             "ai_extracted_data",
             "risk_level",
             "risk_notes",
+            "ai_confidence",
+            "ai_review_status",
+            "ai_reviewed_by",
+            "ai_reviewed_at",
+            "ai_review_note",
             "ai_processed",
             "processing_error",
         ]

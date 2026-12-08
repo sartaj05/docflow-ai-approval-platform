@@ -21,6 +21,13 @@ class VirusScanStatus(models.TextChoices):
     ERROR = "ERROR", "Scan Error"
 
 
+class AIReviewStatus(models.TextChoices):
+    NOT_REQUIRED = "NOT_REQUIRED", "Not Required"
+    PENDING = "PENDING", "Pending Human Review"
+    APPROVED = "APPROVED", "Approved by Reviewer"
+    REJECTED = "REJECTED", "Rejected by Reviewer"
+
+
 def document_upload_path(instance, filename):
     request_id = instance.request_id or "draft"
     return f"approval_documents/request_{request_id}/{filename}"
@@ -165,6 +172,31 @@ class DocumentAttachment(models.Model):
     extracted_text = models.TextField(blank=True)
 
     ai_processed = models.BooleanField(default=False)
+
+    ai_confidence = models.FloatField(
+        blank=True,
+        null=True,
+        help_text="Normalized AI confidence score between 0 and 1.",
+    )
+
+    ai_review_status = models.CharField(
+        max_length=20,
+        choices=AIReviewStatus.choices,
+        default=AIReviewStatus.NOT_REQUIRED,
+        db_index=True,
+    )
+
+    ai_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_ai_documents",
+        blank=True,
+        null=True,
+    )
+
+    ai_reviewed_at = models.DateTimeField(blank=True, null=True)
+
+    ai_review_note = models.TextField(blank=True)
 
     ai_summary = models.TextField(blank=True)
 

@@ -33,6 +33,7 @@ from apps.api.request_watch_preferences_view import RequestWatchPreferencesAPIVi
 from apps.api.request_watchers_view import RequestWatchersAPIView
 from apps.api.search_suggestions_view import RequestSearchSuggestionsView
 from apps.api.saved_filter_views import SavedSearchFilterDetailView, SavedSearchFilterView
+from apps.api.ai_review_views import AIReviewDecisionView, AIReviewQueueView
 
 
 urlpatterns = [
@@ -42,6 +43,8 @@ urlpatterns = [
     path("search/suggestions/", RequestSearchSuggestionsView.as_view(), name="request-search-suggestions"),
     path("search/saved-filters/", SavedSearchFilterView.as_view(), name="saved-search-filter-list"),
     path("search/saved-filters/<int:pk>/", SavedSearchFilterDetailView.as_view(), name="saved-search-filter-detail"),
+    path("ai-review/queue/", AIReviewQueueView.as_view(), name="ai-review-queue"),
+    path("ai-review/<int:attachment_pk>/decision/", AIReviewDecisionView.as_view(), name="ai-review-decision"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("templates/", RequestTemplateListView.as_view(), name="request-template-list"),

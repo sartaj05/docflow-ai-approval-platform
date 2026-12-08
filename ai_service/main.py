@@ -59,6 +59,7 @@ def analyze_document(payload: AnalyzeDocumentRequest):
         "missing_fields": risk.get("missing_fields", []),
         "risk_level": risk.get("risk_level", "LOW"),
         "risk_notes": risk.get("risk_notes", "No major risk found."),
+        "confidence": risk.get("confidence"),
     }
 
 
@@ -99,6 +100,7 @@ async def analyze_pdf(file: UploadFile = File(...)):
             "missing_fields": risk.get("missing_fields", []),
             "risk_level": risk.get("risk_level", "LOW"),
             "risk_notes": risk.get("risk_notes", "No major risk found."),
+            "confidence": risk.get("confidence"),
         }
 
     finally:

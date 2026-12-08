@@ -125,5 +125,6 @@ def normalize_ai_response(data):
         "missing_fields": data.get("missing_fields") or [],
         "risk_level": risk_level,
         "risk_notes": data.get("risk_notes") or "No major risk found.",
+        "confidence": data.get("confidence", data.get("confidence_score")),
         "raw_response": data,
     }

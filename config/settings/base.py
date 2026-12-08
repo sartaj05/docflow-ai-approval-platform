@@ -425,6 +425,12 @@ AI_SERVICE_TIMEOUT = config(
     cast=int,
 )
 
+AI_REVIEW_CONFIDENCE_THRESHOLD = config(
+    "AI_REVIEW_CONFIDENCE_THRESHOLD",
+    default=0.75,
+    cast=float,
+)
+
 CLAMAV_ENABLED = config("CLAMAV_ENABLED", default=False, cast=bool)
 CLAMAV_COMMAND = config("CLAMAV_COMMAND", default="clamscan --no-summary")
 CLAMAV_TIMEOUT = config("CLAMAV_TIMEOUT", default=60, cast=int)

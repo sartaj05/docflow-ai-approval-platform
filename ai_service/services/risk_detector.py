@@ -41,4 +41,8 @@ def detect_risk(text: str, extracted_fields: dict):
         "missing_fields": missing_fields,
         "risk_level": risk_level,
         "risk_notes": " ".join(risk_notes) if risk_notes else "No major risk found.",
+        "confidence": round(
+            max(0.1, 1 - (len(missing_fields) * 0.2) - (len(risk_notes) * 0.1)),
+            2,
+        ),
     }

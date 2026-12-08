@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
-from apps.documents.models import DocumentAttachment, DocumentBundle, VirusScanStatus
+from apps.documents.models import AIReviewStatus, DocumentAttachment, DocumentBundle, VirusScanStatus
 from apps.documents.forms import DocumentAttachmentUploadForm, DocumentReplaceForm
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
@@ -278,3 +278,41 @@ class DocumentBundleTests(TestCase):
         )
 
         self.assertEqual(bundle.attachment_count, 1)
+
+
+class AIConfidenceReviewTests(TestCase):
+    @override_settings(AI_REVIEW_CONFIDENCE_THRESHOLD=0.8)
+    @patch("apps.documents.services.ai_processor.analyze_document_text")
+    def test_low_confidence_result_enters_review_queue(self, analyze):
+        organization = Organization.objects.create(
+            name="AI Review Org",
+            email="ai-review@example.com",
+        )
+        document_request = DocumentRequest.objects.create(
+            organization=organization,
+            title="AI review request",
+        )
+        attachment = DocumentAttachment.objects.create(
+            request=document_request,
+            file=SimpleUploadedFile("review.pdf", b"%PDF-review"),
+            original_filename="review.pdf",
+            file_type="pdf",
+            file_size=11,
+            extracted_text="Invoice amount 100",
+        )
+        analyze.return_value = {
+            "summary": "Invoice",
+            "category": "PURCHASE",
+            "extracted_fields": {"amount": "100"},
+            "risk_level": "MEDIUM",
+            "risk_notes": "Needs review",
+            "confidence": 0.4,
+        }
+
+        from apps.documents.services.ai_processor import process_attachment_with_ai
+
+        result = process_attachment_with_ai(attachment=attachment)
+        attachment.refresh_from_db()
+
+        self.assertTrue(result["success"])
+        self.assertEqual(attachment.ai_review_status, AIReviewStatus.PENDING)
