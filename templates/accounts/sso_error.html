@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="alert alert-danger">
+    <h4>Single sign-on failed</h4>
+    <p>{{ error }}</p>
+    <a href="{% url 'accounts:login' %}" class="btn btn-primary">Return to login</a>
+</div>
+{% endblock %}

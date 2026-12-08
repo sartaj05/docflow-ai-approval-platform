@@ -1,7 +1,25 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from apps.accounts.models import User, UserProfile
+from apps.accounts.models import IdentityProvider, SCIMToken, User, UserProfile
+
+
+@admin.register(IdentityProvider)
+class IdentityProviderAdmin(admin.ModelAdmin):
+    list_display = ["name", "organization", "issuer_url", "default_role", "is_active"]
+    list_filter = ["organization", "is_active", "default_role"]
+    search_fields = ["name", "issuer_url", "organization__name"]
+    readonly_fields = ["created_at", "updated_at"]
+    autocomplete_fields = ["organization"]
+
+
+@admin.register(SCIMToken)
+class SCIMTokenAdmin(admin.ModelAdmin):
+    list_display = ["name", "organization", "token_prefix", "last_used_at", "revoked_at", "created_at"]
+    list_filter = ["organization", "revoked_at", "created_at"]
+    search_fields = ["name", "token_prefix", "organization__name"]
+    readonly_fields = ["token_prefix", "token_hash", "last_used_at", "revoked_at", "created_at"]
+    autocomplete_fields = ["organization", "created_by"]
 
 
 @admin.register(User)

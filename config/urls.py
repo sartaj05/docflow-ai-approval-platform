@@ -26,6 +26,7 @@ urlpatterns = [
 
     path("super-admin/", include("apps.superadmin.urls")),
     path("api/v1/", include("apps.api.urls")),
+    path("scim/", include("apps.api.scim_urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(

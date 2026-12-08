@@ -1,6 +1,12 @@
+import hashlib
+import secrets
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
+
+from apps.integrations.crypto import decrypt_secret, encrypt_secret
 
 
 class UserRole(models.TextChoices):
@@ -148,3 +154,90 @@ class UserProfile(models.Model):
             return self.designation
 
         return self.get_role_display()
+
+
+class IdentityProvider(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="identity_providers",
+    )
+    name = models.CharField(max_length=120)
+    issuer_url = models.URLField(max_length=500)
+    client_id = models.CharField(max_length=255)
+    client_secret = models.CharField(max_length=255)
+    scopes = models.CharField(max_length=255, default="openid email profile")
+    default_role = models.CharField(
+        max_length=30,
+        choices=UserRole.choices,
+        default=UserRole.STAFF,
+    )
+    auto_provision_users = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = [("organization", "name")]
+
+    def save(self, *args, **kwargs):
+        self.client_secret = encrypt_secret(self.client_secret)
+        super().save(*args, **kwargs)
+
+    def get_client_secret(self):
+        return decrypt_secret(self.client_secret)
+
+
+class SCIMToken(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="scim_tokens",
+    )
+    name = models.CharField(max_length=120)
+    token_prefix = models.CharField(max_length=12)
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_scim_tokens",
+        blank=True,
+        null=True,
+    )
+    last_used_at = models.DateTimeField(blank=True, null=True)
+    revoked_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None
+
+    @classmethod
+    def issue(cls, *, organization, name, created_by=None):
+        raw_token = secrets.token_urlsafe(32)
+        token = cls.objects.create(
+            organization=organization,
+            name=name,
+            token_prefix=raw_token[:8],
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            created_by=created_by,
+        )
+        return token, raw_token
+
+    @classmethod
+    def authenticate(cls, raw_token, organization_id):
+        if not raw_token:
+            return None
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        token = cls.objects.filter(
+            organization_id=organization_id,
+            token_hash=token_hash,
+            revoked_at__isnull=True,
+        ).first()
+        if token:
+            cls.objects.filter(pk=token.pk).update(last_used_at=timezone.now())
+        return token

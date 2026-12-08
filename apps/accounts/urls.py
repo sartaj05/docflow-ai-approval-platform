@@ -1,12 +1,14 @@
 from django.urls import path
 
-from apps.accounts import views
+from apps.accounts import sso_views, views
 
 
 app_name = "accounts"
 
 urlpatterns = [
     path("login/", views.login_view, name="login"),
+    path("sso/<int:provider_pk>/start/", sso_views.sso_start, name="sso_start"),
+    path("sso/callback/", sso_views.sso_callback, name="sso_callback"),
     path("super-admin-login/", views.super_admin_login, name="super_admin_login"),
     path("logout/", views.logout_view, name="logout"),
     path("profile/", views.profile_view, name="profile"),

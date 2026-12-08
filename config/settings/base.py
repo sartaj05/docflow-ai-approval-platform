@@ -425,6 +425,9 @@ AI_SERVICE_TIMEOUT = config(
     cast=int,
 )
 
+SSO_ENABLED = config("SSO_ENABLED", default=False, cast=bool)
+SSO_HTTP_TIMEOUT = config("SSO_HTTP_TIMEOUT", default=10, cast=int)
+
 AI_REVIEW_CONFIDENCE_THRESHOLD = config(
     "AI_REVIEW_CONFIDENCE_THRESHOLD",
     default=0.75,

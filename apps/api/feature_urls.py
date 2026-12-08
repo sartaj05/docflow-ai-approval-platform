@@ -34,6 +34,7 @@ from apps.api.request_watchers_view import RequestWatchersAPIView
 from apps.api.search_suggestions_view import RequestSearchSuggestionsView
 from apps.api.saved_filter_views import SavedSearchFilterDetailView, SavedSearchFilterView
 from apps.api.ai_review_views import AIReviewDecisionView, AIReviewQueueView
+from apps.api.identity_views import IdentityProviderConfigView, SCIMTokenView
 
 
 urlpatterns = [
@@ -45,6 +46,8 @@ urlpatterns = [
     path("search/saved-filters/<int:pk>/", SavedSearchFilterDetailView.as_view(), name="saved-search-filter-detail"),
     path("ai-review/queue/", AIReviewQueueView.as_view(), name="ai-review-queue"),
     path("ai-review/<int:attachment_pk>/decision/", AIReviewDecisionView.as_view(), name="ai-review-decision"),
+    path("identity/providers/", IdentityProviderConfigView.as_view(), name="identity-provider-config"),
+    path("identity/scim-tokens/", SCIMTokenView.as_view(), name="scim-token-list"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("templates/", RequestTemplateListView.as_view(), name="request-template-list"),
