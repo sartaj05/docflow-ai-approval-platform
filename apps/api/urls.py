@@ -23,6 +23,7 @@ urlpatterns = [
     path("requests/<int:pk>/submit/", RequestSubmitView.as_view(), name="request-submit"),
     path("workflows/", WorkflowListView.as_view(), name="workflow-list"),
     path("departments/", DepartmentListView.as_view(), name="department-list"),
+    path("operations/", include("apps.operations.urls")),
     path("", include("apps.api.approval_urls")),
     path("", include("apps.api.activity_urls")),
     path("", include("apps.api.document_urls")),

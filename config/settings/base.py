@@ -70,6 +70,7 @@ LOCAL_APPS = [
     "apps.integrations",
     "apps.superadmin",
     "apps.api",
+    "apps.operations",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -86,6 +87,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "apps.api.middleware.APIVersionMiddleware",
+    "apps.operations.middleware.RequestTracingMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
 
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -366,6 +368,10 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_ENABLE_UTC = True
 CELERY_BEAT_SCHEDULE = {
+    "evaluate-operational-alerts": {
+        "task": "apps.operations.tasks.evaluate_operational_alerts_task",
+        "schedule": crontab(minute="*/5"),
+    },
     "send-daily-pending-approval-summary": {
         "task": "apps.notifications.tasks.send_daily_pending_approval_summary_task",
         "schedule": crontab(hour=9, minute=0),

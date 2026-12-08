@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/v1/", include("apps.api.urls")),
     path("api/v2/", include("apps.api.urls")),
     path("scim/", include("apps.api.scim_urls")),
+    path("health/", include("apps.operations.health_urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(
