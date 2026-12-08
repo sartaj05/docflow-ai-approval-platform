@@ -7,6 +7,8 @@ import 'features/documents/data/documents_repository.dart';
 import 'features/documents/presentation/documents_page.dart';
 import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
+import 'features/reports/data/reports_repository.dart';
+import 'features/reports/presentation/reports_page.dart';
 import 'features/requests/data/requests_repository.dart';
 import 'features/requests/presentation/requests_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
@@ -21,6 +23,7 @@ class AppShell extends StatefulWidget {
     this.approvalsRepository,
     this.documentsRepository,
     this.notificationsRepository,
+    this.reportsRepository,
   });
 
   final String? displayName;
@@ -30,6 +33,7 @@ class AppShell extends StatefulWidget {
   final ApprovalsRepository? approvalsRepository;
   final DocumentsRepository? documentsRepository;
   final NotificationsRepository? notificationsRepository;
+  final ReportsRepository? reportsRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -90,6 +94,18 @@ class _AppShellState extends State<AppShell> {
             'Notifications, reports, search, audit logs, workflows, and settings.',
         backendPath: 'GET /notifications/, /reports/, /audit-logs/, /profile/',
         icon: Icons.apps_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Reports',
+      icon: Icons.analytics_outlined,
+      selectedIcon: Icons.analytics,
+      page: PlaceholderPage(
+        title: 'Reports',
+        description:
+            'Approval turnaround, department performance, SLA, risk, and exports.',
+        backendPath: 'GET /reports/summary/ and /reports/*.csv',
+        icon: Icons.analytics_outlined,
       ),
     ),
   ];
@@ -256,6 +272,18 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.notifications_none_outlined,
         selectedIcon: Icons.notifications,
         page: NotificationsPage(repository: notificationsRepository),
+      );
+    }
+    final reportsRepository = widget.reportsRepository;
+    if (reportsRepository != null) {
+      final reportsIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Reports',
+      );
+      destinations[reportsIndex] = _Destination(
+        label: 'Reports',
+        icon: Icons.analytics_outlined,
+        selectedIcon: Icons.analytics,
+        page: ReportsPage(repository: reportsRepository),
       );
     }
     return destinations;

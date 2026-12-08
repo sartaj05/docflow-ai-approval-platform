@@ -20,7 +20,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 | Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Inbox and single-step actions implemented in the current approvals commit; bulk actions next |
 | Documents | Attachments, secure download, OCR/AI processing, virus scan status | Selector, upload, status, and secure save implemented in the current documents commit; versions next |
 | Notifications | Notification list (`status` and `notification_type` filters), updates polling, read state, preferences | Center, unread count, live polling refresh, read actions, and preference controls implemented in the current notifications commit |
-| Reports | Summary, analytics CSV, request CSV, risk and department exports | Reports stage |
+| Reports | Summary, analytics CSV, request CSV, risk and department exports | Dashboard, role-scoped filters, turnaround/SLA metrics, department performance, risk trends, and CSV saves implemented in the current reports commit |
 | Search and saved filters | Search, suggestions, saved filters | Search stage |
 | Audit and activity | Timeline, audit logs, audit export | Audit stage |
 | Policies and delegation | Policies, simulation, delegations, watchers | Administration stage |
@@ -35,8 +35,8 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 4. `feat(flutter-requests): add request creation and lifecycle actions` — completed.
 5. `feat(flutter-approvals): add approval inbox actions` — completed.
 6. `feat(flutter-documents): add attachment upload and processing state` — completed.
-7. `feat(flutter-notifications): add notification center and preferences` — current stage.
-8. `feat(flutter-reports): add analytics and export actions`.
+7. `feat(flutter-notifications): add notification center and preferences` — completed.
+8. `feat(flutter-reports): add analytics and export actions` — current stage.
 9. `feat(flutter-admin): add workflows, policies, departments, and settings`.
 
 Each feature commit should include its API model, client method, loading/error/empty states, responsive UI, and widget tests before moving to the next stage.

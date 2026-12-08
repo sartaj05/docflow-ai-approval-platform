@@ -244,6 +244,32 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchReportSummary({
+    required String token,
+    Map<String, String> filters = const {},
+  }) async {
+    final response = await _client.get(
+      _endpoint('reports/summary/', queryParameters: filters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<http.Response> downloadReportCsv({
+    required String token,
+    required String reportPath,
+    Map<String, String> filters = const {},
+  }) async {
+    final response = await _client.get(
+      _endpoint(reportPath, queryParameters: filters),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+    return response;
+  }
+
   Future<List<Map<String, dynamic>>> fetchAttachments({
     required String token,
     required int requestId,
