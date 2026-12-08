@@ -302,6 +302,48 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchDelegations(String token) async {
+    final response = await _client.get(
+      _endpoint('delegations/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDelegationCandidates(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('delegation-candidates/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createDelegation({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('delegations/create/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> deactivateDelegation({
+    required String token,
+    required int delegationId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('delegations/$delegationId/deactivate/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchAttachments({
     required String token,
     required int requestId,

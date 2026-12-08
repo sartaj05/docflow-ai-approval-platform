@@ -5,6 +5,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../requests/data/request_models.dart';
 import '../data/admin_models.dart';
 import '../data/admin_repository.dart';
+import 'delegations_page.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.repository});
@@ -97,7 +98,10 @@ class _AdminPageState extends State<AdminPage> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _AdminHeader(profile: widget.repository.profile),
+                      _AdminHeader(
+                        profile: widget.repository.profile,
+                        onOpenDelegations: _openDelegations,
+                      ),
                       const SizedBox(height: 18),
                       _ProfileCard(
                         nameController: _nameController,
@@ -212,12 +216,21 @@ class _AdminPageState extends State<AdminPage> {
       ),
     );
   }
+
+  Future<void> _openDelegations() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DelegationsPage(repository: widget.repository),
+      ),
+    );
+  }
 }
 
 class _AdminHeader extends StatelessWidget {
-  const _AdminHeader({required this.profile});
+  const _AdminHeader({required this.profile, required this.onOpenDelegations});
 
   final UserProfile profile;
+  final VoidCallback onOpenDelegations;
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +258,12 @@ class _AdminHeader extends StatelessWidget {
                 ? 'Workspace member'
                 : _humanize(profile.role!),
           ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: onOpenDelegations,
+          icon: const Icon(Icons.swap_horiz_outlined),
+          label: const Text('Manage approval delegations'),
         ),
       ],
     );

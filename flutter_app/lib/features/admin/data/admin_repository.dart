@@ -72,4 +72,49 @@ class AdminRepository {
       },
     );
   }
+
+  Future<List<ApprovalDelegation>> fetchDelegations() async {
+    final response = await apiClient.fetchDelegations(token);
+    return response.map(ApprovalDelegation.fromJson).toList(growable: false);
+  }
+
+  Future<List<DelegationCandidate>> fetchDelegationCandidates() async {
+    final response = await apiClient.fetchDelegationCandidates(token);
+    return response.map(DelegationCandidate.fromJson).toList(growable: false);
+  }
+
+  Future<ApprovalDelegation> createDelegation({
+    required int delegatorId,
+    required int delegateToId,
+    required DateTime startDate,
+    required DateTime endDate,
+    required String reason,
+  }) async {
+    final response = await apiClient.createDelegation(
+      token: token,
+      payload: {
+        'delegator_id': delegatorId,
+        'delegate_to_id': delegateToId,
+        'start_date': _apiDate(startDate),
+        'end_date': _apiDate(endDate),
+        'reason': reason.trim(),
+      },
+    );
+    return ApprovalDelegation.fromJson(response);
+  }
+
+  Future<ApprovalDelegation> deactivateDelegation(int delegationId) async {
+    final response = await apiClient.deactivateDelegation(
+      token: token,
+      delegationId: delegationId,
+    );
+    return ApprovalDelegation.fromJson(response);
+  }
+}
+
+String _apiDate(DateTime date) {
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
 }

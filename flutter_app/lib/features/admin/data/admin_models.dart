@@ -83,6 +83,81 @@ class PolicySimulationResult {
   }
 }
 
+class DelegationCandidate {
+  const DelegationCandidate({
+    required this.id,
+    required this.username,
+    required this.name,
+    required this.role,
+    required this.department,
+  });
+
+  final int id;
+  final String username;
+  final String name;
+  final String role;
+  final String? department;
+
+  factory DelegationCandidate.fromJson(Map<String, dynamic> json) {
+    return DelegationCandidate(
+      id: _asInt(json['id']),
+      username: _asString(json['username']),
+      name: _asString(json['name']),
+      role: _asString(json['role']),
+      department: _asNullableString(json['department']),
+    );
+  }
+}
+
+class ApprovalDelegation {
+  const ApprovalDelegation({
+    required this.id,
+    required this.delegator,
+    required this.delegateTo,
+    required this.reason,
+    required this.startDate,
+    required this.endDate,
+    required this.isActive,
+    required this.isCurrentlyActive,
+  });
+
+  final int id;
+  final DelegationParty delegator;
+  final DelegationParty delegateTo;
+  final String reason;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final bool isActive;
+  final bool isCurrentlyActive;
+
+  factory ApprovalDelegation.fromJson(Map<String, dynamic> json) {
+    return ApprovalDelegation(
+      id: _asInt(json['id']),
+      delegator: DelegationParty.fromJson(_asMap(json['delegator'])),
+      delegateTo: DelegationParty.fromJson(_asMap(json['delegate_to'])),
+      reason: _asString(json['reason']),
+      startDate: _asDate(json['start_date']),
+      endDate: _asDate(json['end_date']),
+      isActive: json['is_active'] == true,
+      isCurrentlyActive: json['is_currently_active'] == true,
+    );
+  }
+}
+
+class DelegationParty {
+  const DelegationParty({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  factory DelegationParty.fromJson(Map<String, dynamic> json) {
+    return DelegationParty(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+    );
+  }
+}
+
 Map<String, dynamic> _asMap(Object? value) {
   return value is Map<String, dynamic> ? value : const <String, dynamic>{};
 }
@@ -93,4 +168,8 @@ String _asString(Object? value) => value is String ? value : '';
 
 String? _asNullableString(Object? value) {
   return value is String && value.trim().isNotEmpty ? value : null;
+}
+
+DateTime? _asDate(Object? value) {
+  return value is String ? DateTime.tryParse(value) : null;
 }
