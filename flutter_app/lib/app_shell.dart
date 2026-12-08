@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'features/admin/data/admin_repository.dart';
+import 'features/admin/presentation/admin_page.dart';
 import 'features/approvals/data/approvals_repository.dart';
 import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
@@ -24,6 +26,7 @@ class AppShell extends StatefulWidget {
     this.documentsRepository,
     this.notificationsRepository,
     this.reportsRepository,
+    this.adminRepository,
   });
 
   final String? displayName;
@@ -34,6 +37,7 @@ class AppShell extends StatefulWidget {
   final DocumentsRepository? documentsRepository;
   final NotificationsRepository? notificationsRepository;
   final ReportsRepository? reportsRepository;
+  final AdminRepository? adminRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -106,6 +110,18 @@ class _AppShellState extends State<AppShell> {
             'Approval turnaround, department performance, SLA, risk, and exports.',
         backendPath: 'GET /reports/summary/ and /reports/*.csv',
         icon: Icons.analytics_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Administration',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
+      page: PlaceholderPage(
+        title: 'Administration',
+        description:
+            'Workspace options, policies, delegations, and profile settings.',
+        backendPath: 'GET /workflows/, /departments/, /policies/',
+        icon: Icons.settings_outlined,
       ),
     ),
   ];
@@ -284,6 +300,18 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.analytics_outlined,
         selectedIcon: Icons.analytics,
         page: ReportsPage(repository: reportsRepository),
+      );
+    }
+    final adminRepository = widget.adminRepository;
+    if (adminRepository != null) {
+      final adminIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Administration',
+      );
+      destinations[adminIndex] = _Destination(
+        label: 'Administration',
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings,
+        page: AdminPage(repository: adminRepository),
       );
     }
     return destinations;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_shell.dart';
+import '../../admin/data/admin_repository.dart';
 import '../../approvals/data/approvals_repository.dart';
 import '../../documents/data/documents_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
@@ -60,6 +61,11 @@ class _AuthGateState extends State<AuthGate> {
         reportsRepository: ReportsRepository(
           apiClient: widget.repository.apiClient,
           token: session.token,
+        ),
+        adminRepository: AdminRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+          profile: session.profile,
         ),
       );
     }

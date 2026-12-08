@@ -10,6 +10,8 @@ class UserProfile {
     required this.organization,
     required this.department,
     required this.role,
+    required this.phone,
+    required this.designation,
   });
 
   final int id;
@@ -19,6 +21,8 @@ class UserProfile {
   final String? organization;
   final String? department;
   final String? role;
+  final String phone;
+  final String designation;
 
   String get displayName => fullName.trim().isEmpty ? username : fullName;
 
@@ -31,6 +35,8 @@ class UserProfile {
       organization: _asNullableString(json['organization']),
       department: _asNullableString(json['department']),
       role: _asNullableString(json['role']),
+      phone: _asString(json['phone']),
+      designation: _asString(json['designation']),
     );
   }
 
