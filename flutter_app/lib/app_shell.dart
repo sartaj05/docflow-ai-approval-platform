@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 
 import 'features/dashboard/presentation/dashboard_page.dart';
+import 'features/requests/data/requests_repository.dart';
+import 'features/requests/presentation/requests_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.displayName, this.onLogout});
+  const AppShell({
+    super.key,
+    this.displayName,
+    this.onLogout,
+    this.requestsRepository,
+  });
 
   final String? displayName;
   final Future<void> Function()? onLogout;
+  final RequestsRepository? requestsRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -73,7 +81,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final destinations = _destinations;
+    final destinations = _destinationsForCurrentSession();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -175,6 +183,23 @@ class _AppShellState extends State<AppShell> {
 
   void _selectDestination(int index) {
     setState(() => _selectedIndex = index);
+  }
+
+  List<_Destination> _destinationsForCurrentSession() {
+    final destinations = _destinations;
+    final repository = widget.requestsRepository;
+    if (repository != null) {
+      final requestIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Requests',
+      );
+      destinations[requestIndex] = _Destination(
+        label: 'Requests',
+        icon: Icons.description_outlined,
+        selectedIcon: Icons.description,
+        page: RequestsPage(repository: repository),
+      );
+    }
+    return destinations;
   }
 }
 

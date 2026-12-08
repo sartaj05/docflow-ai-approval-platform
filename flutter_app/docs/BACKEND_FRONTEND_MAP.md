@@ -15,7 +15,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 | --- | --- | --- |
 | Authentication | `POST auth/token/` with Basic auth, then `GET profile/` with `Token` auth | Implemented in the current auth commit |
 | Profile and organization context | `GET profile/`, `PATCH profile/contact/` | Later: session profile |
-| Requests | `GET/POST requests/`, request detail, submit, cancel | Next after authentication |
+| Requests | `GET requests/` pagination and `GET requests/{id}/` detail | List/detail implemented in the current requests commit; write actions next |
 | Workflows and departments | `GET workflows/`, `GET departments/` | After request flow |
 | Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Approval feature stage |
 | Documents | Attachments, versions, secure download, OCR and AI history | Documents stage |
@@ -30,12 +30,13 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 ## Commit order
 
 1. `feat(flutter): scaffold responsive client foundation` — completed.
-2. `feat(flutter-auth): connect token login and session handling` — current stage.
-3. `feat(flutter-requests): add request list and detail flow` — next.
-4. `feat(flutter-approvals): add approval inbox actions`.
-5. `feat(flutter-documents): add attachment upload and processing state`.
-6. `feat(flutter-notifications): add notification center and preferences`.
-7. `feat(flutter-reports): add analytics and export actions`.
-8. `feat(flutter-admin): add workflows, policies, departments, and settings`.
+2. `feat(flutter-auth): connect token login and session handling` — completed.
+3. `feat(flutter-requests): add request list and detail flow` — current stage.
+4. `feat(flutter-requests): add request creation and lifecycle actions` — next.
+5. `feat(flutter-approvals): add approval inbox actions`.
+6. `feat(flutter-documents): add attachment upload and processing state`.
+7. `feat(flutter-notifications): add notification center and preferences`.
+8. `feat(flutter-reports): add analytics and export actions`.
+9. `feat(flutter-admin): add workflows, policies, departments, and settings`.
 
 Each feature commit should include its API model, client method, loading/error/empty states, responsive UI, and widget tests before moving to the next stage.

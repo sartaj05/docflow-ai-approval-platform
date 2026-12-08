@@ -47,6 +47,40 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchRequests({
+    required String token,
+    int page = 1,
+    String? status,
+    String? category,
+    String? priority,
+    String? query,
+  }) async {
+    final queryParameters = <String, String>{'page': '$page'};
+    _addQueryParameter(queryParameters, 'status', status);
+    _addQueryParameter(queryParameters, 'category', category);
+    _addQueryParameter(queryParameters, 'priority', priority);
+    _addQueryParameter(queryParameters, 'q', query);
+
+    final response = await _client.get(
+      _endpoint('requests/', queryParameters: queryParameters),
+      headers: _tokenHeaders(token),
+    );
+
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchRequest({
+    required String token,
+    required int id,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$id/'),
+      headers: _tokenHeaders(token),
+    );
+
+    return _decodeMap(response);
+  }
+
   Future<void> revokeToken(String token) async {
     final response = await _client.delete(
       _endpoint('auth/token/'),
@@ -58,10 +92,23 @@ class ApiClient {
     }
   }
 
-  Uri _endpoint(String path) {
+  Uri _endpoint(String path, {Map<String, String>? queryParameters}) {
     final base = _baseUrl.endsWith('/') ? _baseUrl : '$_baseUrl/';
     final relativePath = path.startsWith('/') ? path.substring(1) : path;
-    return Uri.parse('$base$relativePath');
+    return Uri.parse(
+      '$base$relativePath',
+    ).replace(queryParameters: queryParameters);
+  }
+
+  void _addQueryParameter(
+    Map<String, String> parameters,
+    String name,
+    String? value,
+  ) {
+    final normalized = value?.trim();
+    if (normalized != null && normalized.isNotEmpty) {
+      parameters[name] = normalized;
+    }
   }
 
   Map<String, String> _tokenHeaders(String token) => {

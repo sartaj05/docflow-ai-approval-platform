@@ -1,0 +1,183 @@
+class RequestPage {
+  const RequestPage({
+    required this.count,
+    required this.next,
+    required this.previous,
+    required this.results,
+  });
+
+  final int count;
+  final String? next;
+  final String? previous;
+  final List<ApprovalRequestSummary> results;
+
+  factory RequestPage.fromJson(Map<String, dynamic> json) {
+    final rawResults = json['results'];
+    return RequestPage(
+      count: _asInt(json['count']),
+      next: _asNullableString(json['next']),
+      previous: _asNullableString(json['previous']),
+      results: rawResults is List
+          ? rawResults
+                .whereType<Map<String, dynamic>>()
+                .map(ApprovalRequestSummary.fromJson)
+                .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
+class ApprovalRequestSummary {
+  const ApprovalRequestSummary({
+    required this.id,
+    required this.requestNumber,
+    required this.title,
+    required this.category,
+    required this.priority,
+    required this.status,
+    required this.riskLevel,
+    required this.departmentName,
+    required this.createdByName,
+    required this.workflowName,
+    required this.workflowVersion,
+    required this.createdAt,
+    required this.submittedAt,
+    required this.approvedAt,
+    required this.rejectedAt,
+  });
+
+  final int id;
+  final String requestNumber;
+  final String title;
+  final String category;
+  final String priority;
+  final String status;
+  final String? riskLevel;
+  final String? departmentName;
+  final String? createdByName;
+  final String? workflowName;
+  final int workflowVersion;
+  final DateTime? createdAt;
+  final DateTime? submittedAt;
+  final DateTime? approvedAt;
+  final DateTime? rejectedAt;
+
+  factory ApprovalRequestSummary.fromJson(Map<String, dynamic> json) {
+    return ApprovalRequestSummary(
+      id: _asInt(json['id']),
+      requestNumber: _asString(json['request_number']),
+      title: _asString(json['title']),
+      category: _asString(json['category']),
+      priority: _asString(json['priority']),
+      status: _asString(json['status']),
+      riskLevel: _asNullableString(json['risk_level']),
+      departmentName: _asNullableString(json['department_name']),
+      createdByName: _asNullableString(json['created_by_name']),
+      workflowName: _asNullableString(json['workflow_name']),
+      workflowVersion: _asInt(json['workflow_version']),
+      createdAt: _asDateTime(json['created_at']),
+      submittedAt: _asDateTime(json['submitted_at']),
+      approvedAt: _asDateTime(json['approved_at']),
+      rejectedAt: _asDateTime(json['rejected_at']),
+    );
+  }
+}
+
+class ApprovalRequestDetail extends ApprovalRequestSummary {
+  const ApprovalRequestDetail({
+    required super.id,
+    required super.requestNumber,
+    required super.title,
+    required super.category,
+    required super.priority,
+    required super.status,
+    required super.riskLevel,
+    required super.departmentName,
+    required super.createdByName,
+    required super.workflowName,
+    required super.workflowVersion,
+    required super.createdAt,
+    required super.submittedAt,
+    required super.approvedAt,
+    required super.rejectedAt,
+    required this.description,
+    required this.currentStep,
+    required this.aiSummary,
+    required this.aiCategory,
+    required this.aiExtractedData,
+    required this.riskNotes,
+    required this.organizationId,
+    required this.departmentId,
+    required this.workflowId,
+    required this.workflowSnapshot,
+    required this.createdById,
+    required this.updatedAt,
+  });
+
+  final String description;
+  final int currentStep;
+  final String aiSummary;
+  final String aiCategory;
+  final Map<String, dynamic> aiExtractedData;
+  final String riskNotes;
+  final int? organizationId;
+  final int? departmentId;
+  final int? workflowId;
+  final Map<String, dynamic> workflowSnapshot;
+  final int? createdById;
+  final DateTime? updatedAt;
+
+  factory ApprovalRequestDetail.fromJson(Map<String, dynamic> json) {
+    final summary = ApprovalRequestSummary.fromJson(json);
+    return ApprovalRequestDetail(
+      id: summary.id,
+      requestNumber: summary.requestNumber,
+      title: summary.title,
+      category: summary.category,
+      priority: summary.priority,
+      status: summary.status,
+      riskLevel: summary.riskLevel,
+      departmentName: summary.departmentName,
+      createdByName: summary.createdByName,
+      workflowName: summary.workflowName,
+      workflowVersion: summary.workflowVersion,
+      createdAt: summary.createdAt,
+      submittedAt: summary.submittedAt,
+      approvedAt: summary.approvedAt,
+      rejectedAt: summary.rejectedAt,
+      description: _asString(json['description']),
+      currentStep: _asInt(json['current_step']),
+      aiSummary: _asString(json['ai_summary']),
+      aiCategory: _asString(json['ai_category']),
+      aiExtractedData: _asMap(json['ai_extracted_data']),
+      riskNotes: _asString(json['risk_notes']),
+      organizationId: _asNullableInt(json['organization_id']),
+      departmentId: _asNullableInt(json['department_id']),
+      workflowId: _asNullableInt(json['workflow_id']),
+      workflowSnapshot: _asMap(json['workflow_snapshot']),
+      createdById: _asNullableInt(json['created_by_id']),
+      updatedAt: _asDateTime(json['updated_at']),
+    );
+  }
+}
+
+int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
+
+int? _asNullableInt(Object? value) {
+  if (value == null) return null;
+  return int.tryParse('$value');
+}
+
+String _asString(Object? value) => value is String ? value : '';
+
+String? _asNullableString(Object? value) {
+  return value is String && value.trim().isNotEmpty ? value : null;
+}
+
+DateTime? _asDateTime(Object? value) {
+  return value is String ? DateTime.tryParse(value) : null;
+}
+
+Map<String, dynamic> _asMap(Object? value) {
+  return value is Map<String, dynamic> ? value : const {};
+}

@@ -59,6 +59,56 @@ void main() {
       ),
     );
   });
+
+  test('fetches paginated requests with supported filters', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.url.path, '/api/v1/requests/');
+      expect(request.url.queryParameters, {
+        'page': '2',
+        'status': 'IN_REVIEW',
+        'category': 'PURCHASE',
+        'priority': 'HIGH',
+        'q': 'laptop',
+      });
+      expect(request.headers['authorization'], 'Token session-token');
+
+      return http.Response(
+        jsonEncode({'count': 0, 'next': null, 'previous': null, 'results': []}),
+        200,
+      );
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.fetchRequests(
+      token: 'session-token',
+      page: 2,
+      status: 'IN_REVIEW',
+      category: 'PURCHASE',
+      priority: 'HIGH',
+      query: 'laptop',
+    );
+
+    expect(result['count'], 0);
+  });
+
+  test('fetches a request detail with token authentication', () async {
+    final client = _FakeHttpClient((request) {
+      expect(request.url.path, '/api/v1/requests/42/');
+      expect(request.headers['authorization'], 'Token session-token');
+      return http.Response(jsonEncode({'id': 42, 'title': 'Laptop'}), 200);
+    });
+    final apiClient = ApiClient(
+      client: client,
+      baseUrl: 'http://localhost/api/v1',
+    );
+
+    final result = await apiClient.fetchRequest(token: 'session-token', id: 42);
+
+    expect(result['id'], 42);
+  });
 }
 
 class _FakeHttpClient extends http.BaseClient {

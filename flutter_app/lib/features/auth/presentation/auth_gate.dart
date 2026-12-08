@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../data/auth_repository.dart';
-import 'login_page.dart';
 import '../../../app_shell.dart';
+import '../data/auth_repository.dart';
+import '../../requests/data/requests_repository.dart';
+import 'login_page.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key, required this.repository});
@@ -35,6 +36,10 @@ class _AuthGateState extends State<AuthGate> {
       return AppShell(
         displayName: session.profile.displayName,
         onLogout: _logout,
+        requestsRepository: RequestsRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+        ),
       );
     }
 
