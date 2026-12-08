@@ -77,6 +77,7 @@ class WorkflowStepOptionSerializer(serializers.ModelSerializer):
             "sla_hours",
             "reminder_before_hours",
             "is_final_step",
+            "condition_rules",
             "approver_name",
         ]
 

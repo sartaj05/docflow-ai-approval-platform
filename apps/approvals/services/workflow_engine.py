@@ -9,6 +9,7 @@ from apps.approvals.models import (
 )
 from apps.approvals.services.policy_engine import get_latest_fixed_approver_from_policy
 from apps.approvals.services.delegation_engine import resolve_delegated_approver
+from apps.approvals.services.condition_engine import evaluate_condition_rules
 
 
 def get_active_stage_steps(document_request):
@@ -79,6 +80,7 @@ def build_workflow_snapshot(workflow):
                 "sla_hours": step.sla_hours,
                 "reminder_before_hours": step.reminder_before_hours,
                 "is_final_step": step.is_final_step,
+                "condition_rules": step.condition_rules,
             }
         )
 
@@ -205,17 +207,32 @@ def generate_approval_steps_for_request(document_request):
     now = timezone.now()
     policy_fixed_approver = get_latest_fixed_approver_from_policy(document_request)
     workflow_snapshot = build_workflow_snapshot(workflow)
-    first_parallel_group = workflow_steps[0].parallel_group
+    active_workflow_steps = [
+        step
+        for step in workflow_steps
+        if evaluate_condition_rules(document_request, step.condition_rules)
+    ]
+    if not active_workflow_steps:
+        raise ValueError("No workflow steps match this request's conditions.")
+
+    first_active_step = active_workflow_steps[0]
+    first_parallel_group = first_active_step.parallel_group
+    active_step_ids = {step.id for step in active_workflow_steps}
 
     for index, workflow_step in enumerate(workflow_steps):
-        assigned_user = find_assigned_approver(document_request, workflow_step)
+        is_condition_match = workflow_step.id in active_step_ids
+        assigned_user = (
+            find_assigned_approver(document_request, workflow_step)
+            if is_condition_match
+            else None
+        )
 
-        if policy_fixed_approver and index == 0:
+        if policy_fixed_approver and workflow_step.id == first_active_step.id:
             assigned_user = policy_fixed_approver
 
-        is_first_step = index == 0
+        is_first_step = is_condition_match and workflow_step.id == first_active_step.id
         if first_parallel_group:
-            is_first_step = workflow_step.parallel_group == first_parallel_group
+            is_first_step = is_condition_match and workflow_step.parallel_group == first_parallel_group
 
         approval_step = ApprovalStep.objects.create(
             request=document_request,
@@ -225,9 +242,17 @@ def generate_approval_steps_for_request(document_request):
             role_required=workflow_step.role_required,
             parallel_group=workflow_step.parallel_group,
             workflow_version=workflow.version,
-            status=ApprovalStepStatus.PENDING,
+            status=(
+                ApprovalStepStatus.PENDING
+                if is_condition_match
+                else ApprovalStepStatus.SKIPPED
+            ),
             is_current=is_first_step,
-            due_at=now + timezone.timedelta(hours=workflow_step.sla_hours),
+            due_at=(
+                now + timezone.timedelta(hours=workflow_step.sla_hours)
+                if is_condition_match
+                else None
+            ),
         )
 
         generated_steps.append(approval_step)

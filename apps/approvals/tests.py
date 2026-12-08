@@ -15,6 +15,7 @@ from apps.approvals.models import (
 from apps.approvals.services.action_engine import approve_current_step
 from apps.approvals.services.workflow_engine import generate_approval_steps_for_request
 from apps.approvals.services.policy_engine import simulate_policy_rules
+from apps.approvals.services.condition_engine import evaluate_condition_rules
 from apps.organizations.models import Organization
 
 
@@ -138,6 +139,28 @@ class ParallelApprovalWorkflowTests(TestCase):
         self.assertEqual(self.document_request.workflow_version, original_version)
         self.assertEqual(self.document_request.workflow_snapshot, original_snapshot)
         self.assertEqual(original_step_versions, {original_version})
+
+    def test_conditions_skip_non_matching_branch(self):
+        self.document_request.ai_extracted_data = {"amount": "2500"}
+        self.document_request.save(update_fields=["ai_extracted_data", "updated_at"])
+        self.workflow.steps.get(step_order=1).condition_rules = {
+            "all": [{"field": "amount", "operator": "gte", "value": 10000}]
+        }
+        self.workflow.steps.get(step_order=1).save()
+
+        self.assertFalse(
+            evaluate_condition_rules(
+                self.document_request,
+                {"field": "amount", "operator": "gte", "value": 10000},
+            )
+        )
+        generate_approval_steps_for_request(self.document_request)
+        skipped = self.document_request.approval_steps.get(step_order=1)
+        self.assertEqual(skipped.status, ApprovalStepStatus.SKIPPED)
+        self.assertEqual(
+            self.document_request.approval_steps.filter(is_current=True).count(),
+            1,
+        )
 
 
 class PolicySimulationTests(TestCase):

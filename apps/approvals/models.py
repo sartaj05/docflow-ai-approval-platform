@@ -157,6 +157,15 @@ class ApprovalWorkflowStep(models.Model):
 
     is_final_step = models.BooleanField(default=False)
 
+    condition_rules = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=(
+            "Optional JSON rule tree. Example: "
+            '{"all": [{"field": "amount", "operator": "gte", "value": 10000}]}'
+        ),
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

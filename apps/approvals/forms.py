@@ -222,6 +222,17 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
         widget=forms.Select(attrs={"class": "form-select"}),
         label="Fixed Approver",
     )
+    condition_rules = forms.JSONField(
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 4,
+                "placeholder": '{"all": [{"field": "risk_level", "operator": "eq", "value": "HIGH"}]}',
+            }
+        ),
+        help_text="Optional JSON conditions. Use all, any, not, or field/operator/value.",
+    )
 
     class Meta:
         model = ApprovalWorkflowStep
@@ -234,6 +245,7 @@ class ApprovalWorkflowStepForm(forms.ModelForm):
             "sla_hours",
             "reminder_before_hours",
             "is_final_step",
+            "condition_rules",
         ]
 
         widgets = {
