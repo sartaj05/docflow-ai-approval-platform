@@ -14,6 +14,7 @@ from apps.api.permissions import (
     get_user_organization,
 )
 from apps.api.pagination import DefaultPagePagination
+from apps.api.idempotency import replay_idempotent_response, store_idempotent_response
 from apps.api.permissions import HasActiveWorkspace, scoped_requests
 from apps.api.permissions import scoped_departments, scoped_workflows
 from apps.api.serializers import (
@@ -100,6 +101,9 @@ class RequestListView(APIView):
                 {"detail": "You do not have permission to create requests."},
                 status=403,
             )
+        replay = replay_idempotent_response(request)
+        if replay is not None:
+            return replay
 
         organization = get_user_organization(request.user)
         serializer = RequestWriteSerializer(
@@ -129,10 +133,12 @@ class RequestListView(APIView):
                 "policy_matched": policy_result["matched"],
             },
         )
-        return Response(
+        response = Response(
             RequestDetailSerializer(document_request).data,
             status=201,
         )
+        store_idempotent_response(request, response)
+        return response
 
 
 class RequestDetailView(APIView):
@@ -154,6 +160,9 @@ class RequestDetailView(APIView):
                 {"detail": "Only the creator can edit a draft request."},
                 status=403,
             )
+        replay = replay_idempotent_response(request)
+        if replay is not None:
+            return replay
 
         serializer = RequestWriteSerializer(
             document_request,
@@ -174,7 +183,9 @@ class RequestDetailView(APIView):
             message=f"Approval request {document_request.request_number} updated through the API.",
             extra_data={"policy_matched": policy_result["matched"]},
         )
-        return Response(RequestDetailSerializer(document_request).data)
+        response = Response(RequestDetailSerializer(document_request).data)
+        store_idempotent_response(request, response)
+        return response
 
 
 class RequestCancelView(APIView):
@@ -194,6 +205,9 @@ class RequestCancelView(APIView):
                 {"detail": "This request cannot be cancelled."},
                 status=400,
             )
+        replay = replay_idempotent_response(request)
+        if replay is not None:
+            return replay
 
         old_status = document_request.status
         document_request.status = RequestStatus.CANCELLED
@@ -221,7 +235,9 @@ class RequestCancelView(APIView):
             WebhookEvent.REQUEST_SUBMITTED,
             actor=request.user,
         )
-        return Response(RequestDetailSerializer(document_request).data)
+        response = Response(RequestDetailSerializer(document_request).data)
+        store_idempotent_response(request, response)
+        return response
 
 
 class RequestSubmitView(APIView):
@@ -239,6 +255,9 @@ class RequestSubmitView(APIView):
             )
         if not document_request.can_be_submitted:
             return Response({"detail": "Only draft requests can be submitted."}, status=400)
+        replay = replay_idempotent_response(request)
+        if replay is not None:
+            return replay
 
         policy_result = apply_policy_to_request(document_request)
         document_request.refresh_from_db()
@@ -297,7 +316,9 @@ class RequestSubmitView(APIView):
             object_type="DocumentRequest",
             object_id=document_request.pk,
         )
-        return Response(RequestDetailSerializer(document_request).data)
+        response = Response(RequestDetailSerializer(document_request).data)
+        store_idempotent_response(request, response)
+        return response
 
 
 class WorkflowListView(APIView):

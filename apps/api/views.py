@@ -9,9 +9,10 @@ class APIRootView(APIView):
     permission_classes = [IsAuthenticated, HasActiveWorkspace]
 
     def get(self, request):
+        version = "v2" if request.path.startswith("/api/v2/") else "v1"
         return Response({
             "name": "DocFlow AI API",
-            "version": "v1",
+            "version": version,
             "endpoints": {
                 "requests": request.build_absolute_uri("requests/"),
                 "workflows": request.build_absolute_uri("workflows/"),

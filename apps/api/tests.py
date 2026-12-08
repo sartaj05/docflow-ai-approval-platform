@@ -3,6 +3,7 @@ from django.test import TestCase
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
 from apps.organizations.models import Organization
+from apps.api.models import IdempotencyKey
 
 
 class OrganizationAuthorizationTests(TestCase):
@@ -85,3 +86,28 @@ class OrganizationAuthorizationTests(TestCase):
         response = self.client.get("/api/v1/requests/")
 
         self.assertEqual(response.status_code, 403)
+
+    def test_request_create_replays_with_idempotency_key(self):
+        self.client.force_login(self.staff)
+        payload = {
+            "title": "Idempotent request",
+            "category": "GENERAL",
+            "priority": "MEDIUM",
+            "description": "Created once",
+        }
+        first = self.client.post(
+            "/api/v1/requests/",
+            payload,
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="request-create-1",
+        )
+        second = self.client.post(
+            "/api/v1/requests/",
+            payload,
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="request-create-1",
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(second.json()["id"], first.json()["id"])
+        self.assertEqual(IdempotencyKey.objects.filter(user=self.staff).count(), 1)
