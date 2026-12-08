@@ -13,7 +13,7 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 
 | Backend capability | API surface | Flutter stage |
 | --- | --- | --- |
-| Authentication | `POST auth/token/` | Next: token login and secure session storage |
+| Authentication | `POST auth/token/` with Basic auth, then `GET profile/` with `Token` auth | Implemented in the current auth commit |
 | Profile and organization context | `GET profile/`, `PATCH profile/contact/` | Later: session profile |
 | Requests | `GET/POST requests/`, request detail, submit, cancel | Next after authentication |
 | Workflows and departments | `GET workflows/`, `GET departments/` | After request flow |
@@ -29,9 +29,9 @@ The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `
 
 ## Commit order
 
-1. `feat(flutter): scaffold responsive client foundation` — current stage.
-2. `feat(flutter-auth): connect token login and session handling`.
-3. `feat(flutter-requests): add request list and detail flow`.
+1. `feat(flutter): scaffold responsive client foundation` — completed.
+2. `feat(flutter-auth): connect token login and session handling` — current stage.
+3. `feat(flutter-requests): add request list and detail flow` — next.
 4. `feat(flutter-approvals): add approval inbox actions`.
 5. `feat(flutter-documents): add attachment upload and processing state`.
 6. `feat(flutter-notifications): add notification center and preferences`.

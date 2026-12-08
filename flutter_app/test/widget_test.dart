@@ -1,10 +1,12 @@
-import 'package:docflow_flutter/app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:docflow_flutter/app_shell.dart';
+import 'package:docflow_flutter/features/auth/presentation/login_page.dart';
+
 void main() {
   testWidgets('renders the DocFlow dashboard shell', (tester) async {
-    await tester.pumpWidget(const DocFlowApp());
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
 
     expect(find.text('Workspace overview'), findsOneWidget);
     expect(find.text('Flutter setup complete'), findsOneWidget);
@@ -12,7 +14,7 @@ void main() {
   });
 
   testWidgets('switches to the requests destination', (tester) async {
-    await tester.pumpWidget(const DocFlowApp());
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
 
     await tester.tap(find.byKey(const ValueKey('nav-Requests')));
     await tester.pumpAndSettle();
@@ -22,5 +24,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('GET/POST /requests/'), findsOneWidget);
+  });
+
+  testWidgets('submits the login form', (tester) async {
+    var submitted = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(
+          onSubmit: (username, password) async {
+            submitted = username == 'staff' && password == 'secret';
+            return null;
+          },
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'staff');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(submitted, isTrue);
   });
 }

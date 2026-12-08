@@ -6,9 +6,10 @@ This folder contains the new Flutter client for the existing Django approval pla
 
 - Flutter 3.44.0 scaffolded for Android, Web, and Windows.
 - Responsive navigation shell for wide and narrow screens.
-- Dashboard foundation with backend integration plan.
+- Basic authentication using Django HTTP Basic token issuance and DRF token sessions.
+- Secure token persistence and profile validation on session restore.
 - Placeholder destinations for requests, approvals, documents, and additional features.
-- No authentication or API calls are connected yet.
+- Request, approval, document, notification, and report APIs are the next feature stages.
 
 ## Run locally
 

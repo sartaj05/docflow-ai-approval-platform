@@ -4,7 +4,10 @@ import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.displayName, this.onLogout});
+
+  final String? displayName;
+  final Future<void> Function()? onLogout;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -90,6 +93,16 @@ class _AppShellState extends State<AppShell> {
               ],
             ),
             actions: [
+              if (widget.displayName != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Center(
+                    child: Text(
+                      widget.displayName!,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ),
               if (isWide)
                 Padding(
                   padding: const EdgeInsets.only(right: 20),
@@ -99,6 +112,12 @@ class _AppShellState extends State<AppShell> {
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                   ),
+                ),
+              if (widget.onLogout != null)
+                IconButton(
+                  tooltip: 'Sign out',
+                  onPressed: widget.onLogout,
+                  icon: const Icon(Icons.logout),
                 ),
             ],
           ),

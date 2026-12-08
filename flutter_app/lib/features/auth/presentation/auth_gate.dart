@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+
+import '../data/auth_repository.dart';
+import 'login_page.dart';
+import '../../../app_shell.dart';
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key, required this.repository});
+
+  final AuthRepository repository;
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  AuthSession? _session;
+  String? _error;
+  bool _checkingSession = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checkingSession) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final session = _session;
+    if (session != null) {
+      return AppShell(
+        displayName: session.profile.displayName,
+        onLogout: _logout,
+      );
+    }
+
+    return LoginPage(initialError: _error, onSubmit: _login);
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final session = await widget.repository.restoreSession();
+      if (!mounted) return;
+      setState(() {
+        _session = session;
+        _checkingSession = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = _errorMessage(error);
+        _checkingSession = false;
+      });
+    }
+  }
+
+  Future<String?> _login(String username, String password) async {
+    try {
+      final session = await widget.repository.login(
+        username: username,
+        password: password,
+      );
+      if (!mounted) return null;
+      setState(() => _session = session);
+      return null;
+    } catch (error) {
+      return _errorMessage(error);
+    }
+  }
+
+  Future<void> _logout() async {
+    await widget.repository.logout();
+    if (!mounted) return;
+    setState(() {
+      _session = null;
+      _error = null;
+    });
+  }
+
+  String _errorMessage(Object error) {
+    final message = error.toString();
+    return message.startsWith('Exception: ')
+        ? message.substring('Exception: '.length)
+        : message;
+  }
+}

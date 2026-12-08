@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'app_shell.dart';
 import 'core/theme/app_theme.dart';
+import 'core/network/api_client.dart';
+import 'core/storage/token_storage.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/auth/presentation/auth_gate.dart';
 
 class DocFlowApp extends StatelessWidget {
   const DocFlowApp({super.key});
@@ -12,7 +15,12 @@ class DocFlowApp extends StatelessWidget {
       title: 'DocFlow AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: const AppShell(),
+      home: AuthGate(
+        repository: AuthRepository(
+          apiClient: ApiClient(),
+          storage: TokenStorage(),
+        ),
+      ),
     );
   }
 }
