@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+
+import 'features/dashboard/presentation/dashboard_page.dart';
+import 'features/shared/presentation/placeholder_page.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _selectedIndex = 0;
+
+  List<_Destination> get _destinations => [
+    const _Destination(
+      label: 'Dashboard',
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard,
+      page: DashboardPage(),
+    ),
+    const _Destination(
+      label: 'Requests',
+      icon: Icons.description_outlined,
+      selectedIcon: Icons.description,
+      page: PlaceholderPage(
+        title: 'Requests',
+        description: 'Approval requests created in your organization.',
+        backendPath: 'GET/POST /requests/',
+        icon: Icons.description_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Approval Inbox',
+      icon: Icons.pending_actions_outlined,
+      selectedIcon: Icons.pending_actions,
+      page: PlaceholderPage(
+        title: 'Approval Inbox',
+        description: 'Review, comment on, approve, or reject assigned steps.',
+        backendPath: 'GET /inbox/ and POST /approval-steps/{id}/approve/',
+        icon: Icons.pending_actions_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Documents',
+      icon: Icons.folder_open_outlined,
+      selectedIcon: Icons.folder,
+      page: PlaceholderPage(
+        title: 'Documents',
+        description:
+            'Attachments, OCR processing, AI review, and secure downloads.',
+        backendPath: 'GET/POST /requests/{id}/attachments/',
+        icon: Icons.folder_open_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'More',
+      icon: Icons.more_horiz,
+      selectedIcon: Icons.more_horiz,
+      page: PlaceholderPage(
+        title: 'More features',
+        description:
+            'Notifications, reports, search, audit logs, workflows, and settings.',
+        backendPath: 'GET /notifications/, /reports/, /audit-logs/, /profile/',
+        icon: Icons.apps_outlined,
+      ),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final destinations = _destinations;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 960;
+        final selected = destinations[_selectedIndex];
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Row(
+              children: [
+                const Icon(Icons.account_tree_outlined),
+                const SizedBox(width: 10),
+                Text(
+                  isWide ? 'DocFlow AI' : selected.label,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            actions: [
+              if (isWide)
+                Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: Center(
+                    child: Text(
+                      'API v1',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          body: Row(
+            children: [
+              if (isWide)
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _selectDestination,
+                  labelType: NavigationRailLabelType.all,
+                  backgroundColor: Colors.white,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: CircleAvatar(
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      child: Icon(
+                        Icons.account_tree_outlined,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  destinations: [
+                    for (final destination in destinations)
+                      NavigationRailDestination(
+                        icon: Icon(destination.icon),
+                        selectedIcon: Icon(destination.selectedIcon),
+                        label: Text(destination.label),
+                      ),
+                  ],
+                ),
+              Expanded(child: selected.page),
+            ],
+          ),
+          bottomNavigationBar: isWide
+              ? null
+              : NavigationBar(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _selectDestination,
+                  destinations: [
+                    for (final destination in destinations)
+                      NavigationDestination(
+                        key: ValueKey('nav-${destination.label}'),
+                        icon: Icon(destination.icon),
+                        selectedIcon: Icon(destination.selectedIcon),
+                        label: destination.label,
+                      ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+
+  void _selectDestination(int index) {
+    setState(() => _selectedIndex = index);
+  }
+}
+
+class _Destination {
+  const _Destination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.page,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final Widget page;
+}

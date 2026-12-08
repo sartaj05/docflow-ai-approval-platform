@@ -1,0 +1,41 @@
+# Backend to Flutter Frontend Map
+
+The existing backend is Django and exposes versioned APIs from `config/urls.py`:
+
+- API v1: `/api/v1/`
+- API v2: `/api/v2/`
+- OpenAPI schema: `/api/v1/schema/`
+- Health endpoint: `/health/`
+
+The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `http://127.0.0.1:8010/api/v1` for local development.
+
+## Feature comparison
+
+| Backend capability | API surface | Flutter stage |
+| --- | --- | --- |
+| Authentication | `POST auth/token/` | Next: token login and secure session storage |
+| Profile and organization context | `GET profile/`, `PATCH profile/contact/` | Later: session profile |
+| Requests | `GET/POST requests/`, request detail, submit, cancel | Next after authentication |
+| Workflows and departments | `GET workflows/`, `GET departments/` | After request flow |
+| Approval inbox | `GET inbox/`, approve, reject, comment, bulk action | Approval feature stage |
+| Documents | Attachments, versions, secure download, OCR and AI history | Documents stage |
+| Notifications | Notification list, updates, read state, preferences | Notifications stage |
+| Reports | Summary, analytics CSV, request CSV, risk and department exports | Reports stage |
+| Search and saved filters | Search, suggestions, saved filters | Search stage |
+| Audit and activity | Timeline, audit logs, audit export | Audit stage |
+| Policies and delegation | Policies, simulation, delegations, watchers | Administration stage |
+| Certificates and sharing | Certificate metadata/download, share links and archives | Reports stage |
+| Integrations | Webhooks, identity providers, SCIM tokens | Integrations stage |
+
+## Commit order
+
+1. `feat(flutter): scaffold responsive client foundation` — current stage.
+2. `feat(flutter-auth): connect token login and session handling`.
+3. `feat(flutter-requests): add request list and detail flow`.
+4. `feat(flutter-approvals): add approval inbox actions`.
+5. `feat(flutter-documents): add attachment upload and processing state`.
+6. `feat(flutter-notifications): add notification center and preferences`.
+7. `feat(flutter-reports): add analytics and export actions`.
+8. `feat(flutter-admin): add workflows, policies, departments, and settings`.
+
+Each feature commit should include its API model, client method, loading/error/empty states, responsive UI, and widget tests before moving to the next stage.
