@@ -1,6 +1,7 @@
 import logging
 
 from celery import shared_task
+from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -32,6 +33,24 @@ def _mark_processing_started(attachment):
     )
 
 
+@transaction.atomic
+def _claim_document_for_processing(attachment_id):
+    attachment = (
+        DocumentAttachment.objects.select_for_update()
+        .select_related("request", "request__organization")
+        .filter(pk=attachment_id)
+        .first()
+    )
+    if not attachment:
+        return None, "missing"
+    if attachment.processing_status == ProcessingStatus.COMPLETED:
+        return None, "completed"
+    if attachment.processing_status == ProcessingStatus.PROCESSING:
+        return None, "processing"
+    _mark_processing_started(attachment)
+    return attachment, "claimed"
+
+
 def _mark_processing_failed(attachment, error):
     attachment.processing_status = ProcessingStatus.FAILED
     attachment.processing_error = str(error)
@@ -60,15 +79,15 @@ def _mark_processing_queued(attachment, error=""):
 
 @shared_task(bind=True, max_retries=3)
 def process_document_attachment_task(self, attachment_id):
-    attachment = (
-        DocumentAttachment.objects.select_related("request", "request__organization")
-        .filter(pk=attachment_id)
-        .first()
-    )
-    if not attachment:
+    attachment, claim_state = _claim_document_for_processing(attachment_id)
+    if claim_state == "missing":
         return {"success": False, "error": "Attachment not found."}
-
-    _mark_processing_started(attachment)
+    if claim_state in {"completed", "processing"}:
+        return {
+            "success": True,
+            "attachment_id": attachment_id,
+            "skipped": claim_state,
+        }
 
     try:
         processing = process_document_file(

@@ -4,7 +4,11 @@ from pathlib import Path
 from django.core.files.base import ContentFile
 from django.db import transaction
 
-from apps.documents.models import DocumentAttachmentVersion, ProcessingStatus
+from apps.documents.models import (
+    DocumentAttachmentVersion,
+    ProcessingStatus,
+    calculate_file_sha256,
+)
 
 
 def get_file_extension(filename):
@@ -56,6 +60,7 @@ def create_attachment_snapshot(
         original_filename=attachment.original_filename,
         file_type=attachment.file_type,
         file_size=attachment.file_size,
+        file_sha256=attachment.file_sha256,
         extracted_text=attachment.extracted_text,
         ai_summary=attachment.ai_summary,
         ai_category=attachment.ai_category,
@@ -116,6 +121,7 @@ def replace_attachment_file(
     attachment.original_filename = new_file.name
     attachment.file_type = get_file_extension(new_file.name)
     attachment.file_size = new_file.size
+    attachment.file_sha256 = calculate_file_sha256(new_file)
 
     attachment.extracted_text = extracted_text or ""
     attachment.ai_summary = ai_summary or ""
@@ -139,6 +145,7 @@ def replace_attachment_file(
             "original_filename",
             "file_type",
             "file_size",
+            "file_sha256",
             "extracted_text",
             "ai_summary",
             "ai_category",
@@ -186,6 +193,8 @@ def rollback_attachment_to_version(
         filename = os.path.basename(version.file.name)
         attachment.file.save(filename, version_file_content, save=False)
 
+    attachment.file_sha256 = version.file_sha256 or calculate_file_sha256(version.file)
+
     attachment.original_filename = version.original_filename
     attachment.file_type = version.file_type
     attachment.file_size = version.file_size
@@ -214,6 +223,7 @@ def rollback_attachment_to_version(
             "original_filename",
             "file_type",
             "file_size",
+            "file_sha256",
             "extracted_text",
             "ai_summary",
             "ai_category",

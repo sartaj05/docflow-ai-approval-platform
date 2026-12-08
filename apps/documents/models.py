@@ -1,4 +1,5 @@
 import os
+import hashlib
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -70,6 +71,25 @@ def validate_document_file(file):
     validate_document_file_for_organization(file)
 
 
+def calculate_file_sha256(file):
+    """Calculate a stable content hash without consuming the file stream."""
+
+    opened_here = bool(getattr(file, "closed", False))
+    if opened_here and hasattr(file, "open"):
+        file.open("rb")
+    current_position = file.tell() if hasattr(file, "tell") else 0
+    try:
+        file.seek(0)
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+        file.seek(current_position)
+        return digest.hexdigest()
+    finally:
+        if opened_here and hasattr(file, "close"):
+            file.close()
+
+
 class DocumentAttachment(models.Model):
     request = models.ForeignKey(
         "approvals.DocumentRequest",
@@ -95,6 +115,8 @@ class DocumentAttachment(models.Model):
     file_type = models.CharField(max_length=50, blank=True)
 
     file_size = models.PositiveIntegerField(default=0)
+
+    file_sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True)
 
     extracted_text = models.TextField(blank=True)
 
@@ -166,6 +188,13 @@ class DocumentAttachment(models.Model):
             models.Index(fields=["ai_processed"]),
             models.Index(fields=["risk_level"]),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["request", "file_sha256"],
+                condition=~models.Q(file_sha256=""),
+                name="unique_request_document_hash",
+            ),
+        ]
 
     def __str__(self):
         return self.original_filename
@@ -232,6 +261,8 @@ class DocumentAttachmentVersion(models.Model):
     file_type = models.CharField(max_length=50, blank=True)
 
     file_size = models.PositiveIntegerField(default=0)
+
+    file_sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True)
 
     extracted_text = models.TextField(blank=True)
 

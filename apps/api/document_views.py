@@ -14,8 +14,11 @@ from apps.api.permissions import (
 )
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
-from apps.documents.models import DocumentAttachment
-from apps.documents.models import validate_document_file_for_organization
+from apps.documents.models import (
+    DocumentAttachment,
+    calculate_file_sha256,
+    validate_document_file_for_organization,
+)
 from apps.documents.tasks import queue_document_processing
 
 
@@ -48,6 +51,7 @@ class AttachmentSerializer(serializers.ModelSerializer):
             "original_filename",
             "file_type",
             "file_size",
+            "file_sha256",
             "ai_processed",
             "ai_summary",
             "ai_category",
@@ -108,6 +112,18 @@ class RequestAttachmentListView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         uploaded_file = serializer.validated_data["file"]
+        file_sha256 = calculate_file_sha256(uploaded_file)
+        duplicate = document_request.attachments.filter(
+            file_sha256=file_sha256,
+        ).first()
+        if duplicate:
+            return Response(
+                {
+                    "detail": "This document is already attached to the request.",
+                    "duplicate_attachment_id": duplicate.pk,
+                },
+                status=409,
+            )
         attachment = DocumentAttachment.objects.create(
             request=document_request,
             uploaded_by=request.user,
@@ -115,6 +131,7 @@ class RequestAttachmentListView(APIView):
             original_filename=os.path.basename(uploaded_file.name),
             file_type=os.path.splitext(uploaded_file.name)[1].lower().lstrip("."),
             file_size=uploaded_file.size,
+            file_sha256=file_sha256,
         )
 
         task = queue_document_processing(attachment.pk)

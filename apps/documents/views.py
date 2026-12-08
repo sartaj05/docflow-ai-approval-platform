@@ -17,7 +17,11 @@ from apps.documents.forms import (
     ManualTextCorrectionForm,
     VersionRollbackForm,
 )
-from apps.documents.models import DocumentAttachment, DocumentAttachmentVersion
+from apps.documents.models import (
+    DocumentAttachment,
+    DocumentAttachmentVersion,
+    calculate_file_sha256,
+)
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.file_helpers import get_file_type
 from apps.documents.tasks import queue_ai_reprocessing, queue_document_processing
@@ -251,6 +255,14 @@ def attachment_upload(request, request_pk):
             queue_failed_count = 0
 
             for uploaded_file in files:
+                file_sha256 = calculate_file_sha256(uploaded_file)
+                if document_request.attachments.filter(file_sha256=file_sha256).exists():
+                    messages.warning(
+                        request,
+                        f"'{uploaded_file.name}' was skipped because it is already uploaded to this request.",
+                    )
+                    continue
+
                 attachment = DocumentAttachment.objects.create(
                     request=document_request,
                     uploaded_by=request.user,
@@ -258,6 +270,7 @@ def attachment_upload(request, request_pk):
                     original_filename=uploaded_file.name,
                     file_type=get_file_type(uploaded_file.name),
                     file_size=uploaded_file.size,
+                    file_sha256=file_sha256,
                 )
 
                 task = queue_document_processing(attachment.pk)

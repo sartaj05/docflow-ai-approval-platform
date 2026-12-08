@@ -15,7 +15,10 @@ from apps.documents.services.word_extractor import (
     extract_text_from_doc,
     extract_text_from_docx,
 )
-from apps.documents.tasks import queue_document_processing
+from apps.documents.tasks import (
+    process_document_attachment_task,
+    queue_document_processing,
+)
 from apps.organizations.models import Organization
 
 
@@ -100,6 +103,17 @@ class ProtectedDocumentDownloadTests(TestCase):
         self.attachment.refresh_from_db()
         self.assertEqual(self.attachment.processing_status, "QUEUED")
         delay.assert_called_once_with(self.attachment.pk)
+
+    @patch("apps.documents.tasks.process_document_file")
+    def test_completed_attachment_processing_is_idempotent(self, process_file):
+        self.attachment.processing_status = "COMPLETED"
+        self.attachment.save(update_fields=["processing_status"])
+
+        result = process_document_attachment_task.run(self.attachment.pk)
+
+        self.assertTrue(result["success"])
+        self.assertEqual(result["skipped"], "completed")
+        process_file.assert_not_called()
 
 
 class ImageOCRProcessingTests(TestCase):
