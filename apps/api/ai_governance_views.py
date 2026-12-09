@@ -3,7 +3,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
-from apps.documents.models import AIEvaluationRun, AIModelConfig, AIPromptTemplate
+from apps.documents.models import AIEvaluationRun, AIModelConfig, AIPromptTemplate, AIModelDriftSnapshot
+from apps.documents.services.ai_feedback import compute_model_drift, record_human_feedback
 
 
 def _can_manage_ai(user):
@@ -138,7 +139,66 @@ class AIEvaluationRunView(APIView):
                 "status": item.status,
                 "score": item.score,
                 "feedback": item.feedback,
+                "feedback_label": item.feedback_label,
+                "expected_category": item.expected_category,
+                "expected_risk_level": item.expected_risk_level,
+                "is_correct": item.is_correct,
+                "reviewed_at": item.reviewed_at,
                 "created_at": item.created_at,
             }
             for item in evaluations
         ])
+
+
+class AIEvaluationFeedbackView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def post(self, request, pk):
+        if not _can_manage_ai(request.user):
+            return Response({"detail": "AI governance access is restricted."}, status=403)
+        organization = get_user_organization(request.user)
+        evaluation = AIEvaluationRun.objects.filter(
+            pk=pk,
+            attachment__request__organization=organization,
+        ).first()
+        if not evaluation:
+            return Response({"detail": "Evaluation not found."}, status=404)
+        score = request.data.get("score")
+        if score is not None:
+            try:
+                score = float(score)
+            except (TypeError, ValueError):
+                return Response({"detail": "score must be numeric."}, status=400)
+            if not 0 <= score <= 1:
+                return Response({"detail": "score must be between 0 and 1."}, status=400)
+        record_human_feedback(
+            evaluation,
+            request.user,
+            score=score,
+            feedback=request.data.get("feedback", ""),
+            feedback_label=request.data.get("feedback_label", ""),
+            expected_category=request.data.get("expected_category", ""),
+            expected_risk_level=request.data.get("expected_risk_level", ""),
+        )
+        return Response({"id": evaluation.pk, "status": evaluation.status, "is_correct": evaluation.is_correct})
+
+
+class AIModelDriftView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        if not _can_manage_ai(request.user):
+            return Response({"detail": "AI governance access is restricted."}, status=403)
+        organization = get_user_organization(request.user)
+        model_version = request.query_params.get("model_version")
+        snapshot = compute_model_drift(organization, model_version=model_version)
+        return Response({
+            "id": snapshot.pk,
+            "model_version": snapshot.model_version,
+            "evaluation_count": snapshot.evaluation_count,
+            "reviewed_count": snapshot.reviewed_count,
+            "disagreement_count": snapshot.disagreement_count,
+            "disagreement_rate": snapshot.disagreement_rate,
+            "average_score": snapshot.average_score,
+            "computed_at": snapshot.computed_at,
+        })

@@ -58,7 +58,7 @@ from apps.api.cloud_storage_views import CloudStorageConnectionView, CloudStorag
 from apps.api.chat_notification_views import ChatNotificationChannelView, ChatNotificationTestView
 from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView
 from apps.api.organization_views import OrganizationMembershipView
-from apps.api.ai_governance_views import AIEvaluationRunView, AIModelConfigView, AIPromptTemplateView
+from apps.api.ai_governance_views import AIEvaluationFeedbackView, AIEvaluationRunView, AIModelConfigView, AIModelDriftView, AIPromptTemplateView
 from apps.api.signature_provider_views import SignatureProviderConfigView, SignatureProviderEnvelopeView
 from apps.api.billing_views import BillingPlanView, BillingSubscriptionView, BillingUsageView
 from apps.api.service_account_views import ServiceAccountKeyView, ServiceAccountView
@@ -75,6 +75,8 @@ urlpatterns = [
     path("ai-governance/prompts/", AIPromptTemplateView.as_view(), name="ai-governance-prompts"),
     path("ai-governance/models/", AIModelConfigView.as_view(), name="ai-governance-models"),
     path("ai-governance/evaluations/", AIEvaluationRunView.as_view(), name="ai-governance-evaluations"),
+    path("ai-governance/evaluations/<int:pk>/feedback/", AIEvaluationFeedbackView.as_view(), name="ai-governance-evaluation-feedback"),
+    path("ai-governance/drift/", AIModelDriftView.as_view(), name="ai-governance-drift"),
     path("signatures/providers/", SignatureProviderConfigView.as_view(), name="signature-provider-configs"),
     path("requests/<int:pk>/signature/provider/", SignatureProviderEnvelopeView.as_view(), name="signature-provider-envelope"),
     path("billing/plans/", BillingPlanView.as_view(), name="billing-plans"),

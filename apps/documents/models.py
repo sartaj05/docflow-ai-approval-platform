@@ -804,6 +804,11 @@ class AIEvaluationRun(models.Model):
         blank=True,
     )
     feedback = models.TextField(blank=True)
+    feedback_label = models.CharField(max_length=40, blank=True)
+    expected_category = models.CharField(max_length=100, blank=True)
+    expected_risk_level = models.CharField(max_length=20, blank=True)
+    is_correct = models.BooleanField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -811,4 +816,31 @@ class AIEvaluationRun(models.Model):
         indexes = [
             models.Index(fields=["attachment", "created_at"]),
             models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["model_version", "reviewed_at"]),
         ]
+
+
+class AIModelDriftSnapshot(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="ai_drift_snapshots",
+    )
+    model_version = models.CharField(max_length=120)
+    window_start = models.DateTimeField(null=True, blank=True)
+    window_end = models.DateTimeField(null=True, blank=True)
+    evaluation_count = models.PositiveIntegerField(default=0)
+    reviewed_count = models.PositiveIntegerField(default=0)
+    disagreement_count = models.PositiveIntegerField(default=0)
+    disagreement_rate = models.FloatField(default=0)
+    average_score = models.FloatField(null=True, blank=True)
+    computed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-computed_at"]
+        indexes = [
+            models.Index(fields=["organization", "model_version", "computed_at"]),
+        ]
+
+    def __str__(self):
+        return f"AI drift {self.model_version} - {self.organization}"
