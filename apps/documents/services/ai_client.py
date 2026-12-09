@@ -27,6 +27,8 @@ def analyze_document_text(
     category="",
     retries=2,
     retry_delay=1,
+    model="",
+    system_prompt="",
 ):
     """
     Sends extracted document text to FastAPI AI service.
@@ -57,6 +59,8 @@ def analyze_document_text(
         "text": safe_text,
         "filename": filename or "",
         "category": category or None,
+        "model": model or None,
+        "system_prompt": system_prompt or None,
     }
 
     last_error = None

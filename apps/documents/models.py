@@ -640,3 +640,121 @@ class DocumentAIProcessingHistory(models.Model):
 
     def __str__(self):
         return f"{self.attachment.original_filename} AI Run - {self.created_at}"
+
+
+class AIPromptTemplate(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="ai_prompt_templates",
+    )
+    name = models.CharField(max_length=120)
+    version = models.PositiveIntegerField(default=1)
+    system_prompt = models.TextField()
+    is_active = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_ai_prompts",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "-version"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name", "version"],
+                name="unique_ai_prompt_version",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} v{self.version}"
+
+
+class AIModelConfig(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="ai_model_configs",
+    )
+    provider = models.CharField(max_length=60, default="docflow")
+    model_name = models.CharField(max_length=120)
+    prompt = models.ForeignKey(
+        AIPromptTemplate,
+        on_delete=models.SET_NULL,
+        related_name="model_configs",
+        null=True,
+        blank=True,
+    )
+    temperature = models.FloatField(default=0)
+    is_active = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_ai_model_configs",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "is_active"]),
+            models.Index(fields=["provider", "model_name"]),
+        ]
+
+    def __str__(self):
+        return f"{self.provider}/{self.model_name}"
+
+
+class AIEvaluationRun(models.Model):
+    class Status(models.TextChoices):
+        SUCCEEDED = "SUCCEEDED", "Succeeded"
+        FAILED = "FAILED", "Failed"
+        REVIEWED = "REVIEWED", "Reviewed"
+
+    attachment = models.ForeignKey(
+        DocumentAttachment,
+        on_delete=models.CASCADE,
+        related_name="ai_evaluations",
+    )
+    model_config = models.ForeignKey(
+        AIModelConfig,
+        on_delete=models.SET_NULL,
+        related_name="evaluations",
+        null=True,
+        blank=True,
+    )
+    prompt = models.ForeignKey(
+        AIPromptTemplate,
+        on_delete=models.SET_NULL,
+        related_name="evaluations",
+        null=True,
+        blank=True,
+    )
+    model_version = models.CharField(max_length=120, blank=True)
+    prompt_version = models.CharField(max_length=120, blank=True)
+    input_sha256 = models.CharField(max_length=64, db_index=True)
+    output_snapshot = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices)
+    score = models.FloatField(null=True, blank=True)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_ai_evaluations",
+        null=True,
+        blank=True,
+    )
+    feedback = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["attachment", "created_at"]),
+            models.Index(fields=["status", "created_at"]),
+        ]

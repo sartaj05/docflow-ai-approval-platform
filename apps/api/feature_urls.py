@@ -58,10 +58,14 @@ from apps.api.cloud_storage_views import CloudStorageConnectionView, CloudStorag
 from apps.api.chat_notification_views import ChatNotificationChannelView, ChatNotificationTestView
 from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView
 from apps.api.organization_views import OrganizationMembershipView
+from apps.api.ai_governance_views import AIEvaluationRunView, AIModelConfigView, AIPromptTemplateView
 
 
 urlpatterns = [
     path("organizations/memberships/", OrganizationMembershipView.as_view(), name="organization-memberships"),
+    path("ai-governance/prompts/", AIPromptTemplateView.as_view(), name="ai-governance-prompts"),
+    path("ai-governance/models/", AIModelConfigView.as_view(), name="ai-governance-models"),
+    path("ai-governance/evaluations/", AIEvaluationRunView.as_view(), name="ai-governance-evaluations"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

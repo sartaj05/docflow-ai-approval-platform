@@ -7,6 +7,10 @@ from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.services.ai_client import AIServiceError, analyze_document_text
 from apps.documents.models import AIReviewStatus
+from apps.documents.services.ai_governance import (
+    get_active_model_config,
+    record_ai_evaluation,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -46,10 +50,17 @@ def process_attachment_with_ai(*, attachment, request=None):
         }
 
     try:
+        model_config = get_active_model_config(document_request.organization)
         ai_data = analyze_document_text(
             text=attachment.extracted_text,
             filename=attachment.original_filename,
             category=document_request.category,
+            model=model_config.model_name if model_config else "",
+            system_prompt=(
+                model_config.prompt.system_prompt
+                if model_config and model_config.prompt_id
+                else ""
+            ),
         )
 
     except AIServiceError as exc:
@@ -80,6 +91,12 @@ def process_attachment_with_ai(*, attachment, request=None):
             )
 
         logger.warning("AI processing failed for attachment %s: %s", attachment.pk, error_message)
+        record_ai_evaluation(
+            attachment=attachment,
+            ai_data={},
+            model_config=locals().get("model_config"),
+            error=error_message,
+        )
 
         return {
             "success": False,
@@ -89,6 +106,11 @@ def process_attachment_with_ai(*, attachment, request=None):
     save_ai_result_to_attachment(
         attachment=attachment,
         ai_data=ai_data,
+    )
+    record_ai_evaluation(
+        attachment=attachment,
+        ai_data=ai_data,
+        model_config=model_config,
     )
 
     update_request_ai_fields_from_attachment(
