@@ -147,6 +147,9 @@ def process_document_attachment_task(self, attachment_id):
                 "translation_error",
             ]
         )
+        from apps.search_app.services.semantic_search import index_attachment
+
+        index_attachment(attachment)
 
         metadata = extract_document_metadata(
             attachment.extracted_text,

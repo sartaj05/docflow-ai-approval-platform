@@ -67,6 +67,7 @@ from apps.api.evidence_pack_views import AttestationScheduleView, EvidencePackVi
 from apps.api.workflow_builder_views import WorkflowPublishView, WorkflowRevisionView, WorkflowRollbackView
 from apps.api.policy_rule_views import AccessPolicyView
 from apps.api.document_security_views import DocumentDLPScanView, DocumentSecurityPolicyView
+from apps.api.semantic_search_views import SemanticSearchAPIView, SearchAlertDetailView, SearchAlertView
 
 
 urlpatterns = [
@@ -91,6 +92,9 @@ urlpatterns = [
     path("permissions/policies/", AccessPolicyView.as_view(), name="access-policies"),
     path("documents/security-policy/", DocumentSecurityPolicyView.as_view(), name="document-security-policy"),
     path("documents/<int:attachment_pk>/dlp-scan/", DocumentDLPScanView.as_view(), name="document-dlp-scan"),
+    path("search/semantic/", SemanticSearchAPIView.as_view(), name="semantic-search"),
+    path("search/alerts/", SearchAlertView.as_view(), name="search-alert-list"),
+    path("search/alerts/<int:pk>/", SearchAlertDetailView.as_view(), name="search-alert-detail"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),
