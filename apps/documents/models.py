@@ -354,6 +354,32 @@ class DocumentMetadata(models.Model):
 
     def __str__(self):
         return f"{self.attachment.original_filename} metadata"
+
+
+class DocumentPrivacyScan(models.Model):
+    attachment = models.OneToOneField(
+        DocumentAttachment,
+        on_delete=models.CASCADE,
+        related_name="privacy_scan",
+    )
+    pii_types = models.JSONField(default=list, blank=True)
+    findings = models.JSONField(default=list, blank=True)
+    redacted_text = models.TextField(blank=True)
+    finding_count = models.PositiveIntegerField(default=0)
+    scanned_at = models.DateTimeField(auto_now=True)
+    scanned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="document_privacy_scans",
+    )
+
+    class Meta:
+        ordering = ["-scanned_at"]
+
+    def __str__(self):
+        return f"Privacy scan for {self.attachment.original_filename}"
     @property
     def current_version_number(self):
         latest_version = self.versions.order_by("-version_number").first()
