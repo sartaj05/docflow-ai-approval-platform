@@ -115,6 +115,7 @@ def scoped_workflows(user):
     return ApprovalWorkflow.objects.filter(
         organization=organization,
         is_active=True,
+        lifecycle_status=ApprovalWorkflow.LifecycleStatus.PUBLISHED,
     ).prefetch_related("steps")
 
 

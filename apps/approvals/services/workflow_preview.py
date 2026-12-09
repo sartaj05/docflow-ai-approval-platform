@@ -12,6 +12,22 @@ def preview_workflow(workflow, values):
         ai_extracted_data=values.get("ai_extracted_data") or {},
     )
     steps = list(workflow.steps.order_by("step_order"))
+    return preview_workflow_definition(
+        workflow_id=workflow.pk,
+        workflow_version=workflow.version,
+        steps=steps,
+        values=values,
+    )
+
+
+def preview_workflow_definition(*, workflow_id, workflow_version, steps, values):
+    request = SimpleNamespace(
+        title=values.get("title", ""),
+        description=values.get("description", ""),
+        category=values.get("category", ""),
+        priority=values.get("priority", ""),
+        ai_extracted_data=values.get("ai_extracted_data") or {},
+    )
     matched = [step for step in steps if evaluate_condition_rules(request, step.condition_rules)]
     matched_ids = {step.pk for step in matched}
     stages = []
@@ -32,8 +48,8 @@ def preview_workflow(workflow, values):
         })
     stages.sort(key=lambda stage: min(stage["step_orders"]))
     return {
-        "workflow_id": workflow.pk,
-        "workflow_version": workflow.version,
+        "workflow_id": workflow_id,
+        "workflow_version": workflow_version,
         "active_step_orders": [step.step_order for step in matched],
         "skipped_step_orders": [step.step_order for step in steps if step.pk not in matched_ids],
         "stages": stages,

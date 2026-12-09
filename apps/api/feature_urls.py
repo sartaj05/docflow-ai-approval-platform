@@ -64,6 +64,7 @@ from apps.api.billing_views import BillingPlanView, BillingSubscriptionView, Bil
 from apps.api.service_account_views import ServiceAccountKeyView, ServiceAccountView
 from apps.api.automation_views import AutomationExecutionView, AutomationRuleView
 from apps.api.evidence_pack_views import AttestationScheduleView, EvidencePackView
+from apps.api.workflow_builder_views import WorkflowPublishView, WorkflowRevisionView, WorkflowRollbackView
 
 
 urlpatterns = [
@@ -82,6 +83,9 @@ urlpatterns = [
     path("automation/executions/", AutomationExecutionView.as_view(), name="automation-executions"),
     path("compliance/evidence-packs/", EvidencePackView.as_view(), name="compliance-evidence-packs"),
     path("compliance/attestations/", AttestationScheduleView.as_view(), name="compliance-attestation-schedules"),
+    path("workflows/manage/<int:pk>/revisions/", WorkflowRevisionView.as_view(), name="workflow-revisions"),
+    path("workflows/manage/<int:pk>/publish/", WorkflowPublishView.as_view(), name="workflow-publish"),
+    path("workflows/manage/<int:pk>/rollback/", WorkflowRollbackView.as_view(), name="workflow-rollback"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

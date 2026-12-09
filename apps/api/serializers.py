@@ -155,6 +155,7 @@ class RequestWriteSerializer(serializers.ModelSerializer):
             self.fields["workflow"].queryset = ApprovalWorkflow.objects.filter(
                 organization=organization,
                 is_active=True,
+                lifecycle_status=ApprovalWorkflow.LifecycleStatus.PUBLISHED,
             )
 
     def validate_title(self, value):

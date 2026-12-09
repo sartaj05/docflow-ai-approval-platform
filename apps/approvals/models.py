@@ -107,6 +107,11 @@ class ApprovalBusinessHoliday(models.Model):
 
 
 class ApprovalWorkflow(models.Model):
+    class LifecycleStatus(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PUBLISHED = "PUBLISHED", "Published"
+        ARCHIVED = "ARCHIVED", "Archived"
+
     organization = models.ForeignKey(
         "organizations.Organization",
         on_delete=models.CASCADE,
@@ -133,6 +138,22 @@ class ApprovalWorkflow(models.Model):
     )
 
     is_active = models.BooleanField(default=True)
+
+    lifecycle_status = models.CharField(
+        max_length=20,
+        choices=LifecycleStatus.choices,
+        default=LifecycleStatus.PUBLISHED,
+    )
+
+    published_at = models.DateTimeField(blank=True, null=True)
+
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="published_approval_workflows",
+        blank=True,
+        null=True,
+    )
 
     version = models.PositiveIntegerField(default=1)
 
@@ -162,6 +183,51 @@ class ApprovalWorkflow(models.Model):
     @property
     def step_count(self):
         return self.steps.count()
+
+    @property
+    def is_draft(self):
+        return self.lifecycle_status == self.LifecycleStatus.DRAFT
+
+
+class ApprovalWorkflowRevision(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PUBLISHED = "PUBLISHED", "Published"
+        ARCHIVED = "ARCHIVED", "Archived"
+
+    workflow = models.ForeignKey(
+        ApprovalWorkflow,
+        on_delete=models.CASCADE,
+        related_name="revisions",
+    )
+    revision_number = models.PositiveIntegerField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    snapshot = models.JSONField(default=dict)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_workflow_revisions",
+        blank=True,
+        null=True,
+    )
+    published_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-revision_number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workflow", "revision_number"],
+                name="unique_workflow_revision_number",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["workflow", "status"]),
+            models.Index(fields=["created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.workflow.name} revision {self.revision_number}"
 
 
 class RequestTemplate(models.Model):

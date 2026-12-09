@@ -86,6 +86,9 @@ def build_workflow_snapshot(workflow):
                     if step.fallback_approver_id
                     else None
                 ),
+                "backup_approver_ids": list(
+                    step.backup_approvers.values_list("id", flat=True)
+                ),
                 "department_based": step.department_based,
                 "sla_hours": step.sla_hours,
                 "reminder_before_hours": step.reminder_before_hours,
@@ -99,6 +102,7 @@ def build_workflow_snapshot(workflow):
         "name": workflow.name,
         "category": workflow.category,
         "version": workflow.version,
+        "business_calendar_id": workflow.business_calendar_id,
         "steps": steps,
     }
 
