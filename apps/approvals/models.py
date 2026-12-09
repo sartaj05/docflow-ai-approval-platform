@@ -269,6 +269,13 @@ class ApprovalWorkflowStep(models.Model):
         help_text="Optional approver assigned when the primary approver escalates or is unavailable.",
     )
 
+    backup_approvers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        through="ApprovalBackupApprover",
+        related_name="backup_workflow_steps",
+        blank=True,
+    )
+
     department_based = models.BooleanField(
         default=False,
         help_text="If enabled, system will assign the request department head.",
@@ -308,6 +315,32 @@ class ApprovalWorkflowStep(models.Model):
 
     def __str__(self):
         return f"{self.workflow.name} - Step {self.step_order}"
+
+
+class ApprovalBackupApprover(models.Model):
+    workflow_step = models.ForeignKey(
+        ApprovalWorkflowStep,
+        on_delete=models.CASCADE,
+        related_name="backup_assignments",
+    )
+    approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="approval_backup_assignments",
+    )
+    priority = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["priority", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workflow_step", "approver"],
+                name="unique_workflow_backup_approver",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.workflow_step} -> {self.approver.display_name}"
 
 
 class DocumentRequest(models.Model):
@@ -547,6 +580,9 @@ class ApprovalStep(models.Model):
     is_overdue = models.BooleanField(default=False)
     escalation_count = models.PositiveIntegerField(default=0)
 
+    reassignment_count = models.PositiveIntegerField(default=0)
+    last_reassigned_at = models.DateTimeField(blank=True, null=True)
+
     is_current = models.BooleanField(default=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -594,6 +630,37 @@ class ApprovalStep(models.Model):
 
         delta = self.due_at - timezone.now()
         return round(delta.total_seconds() / 3600, 2)
+
+
+class ApprovalReassignment(models.Model):
+    step = models.ForeignKey(
+        ApprovalStep,
+        on_delete=models.CASCADE,
+        related_name="reassignments",
+    )
+    from_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="approval_reassignments_from",
+        blank=True,
+        null=True,
+    )
+    to_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="approval_reassignments_to",
+        blank=True,
+        null=True,
+    )
+    reason = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["step", "created_at"]),
+            models.Index(fields=["to_user", "created_at"]),
+        ]
 
     @property
     def overdue_hours(self):

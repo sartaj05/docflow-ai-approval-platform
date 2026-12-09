@@ -377,6 +377,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.notifications.tasks.run_sla_monitor_task",
         "schedule": crontab(minute="*/5"),
     },
+    "run-approval-reassignment": {
+        "task": "apps.notifications.tasks.run_approval_reassignment_task",
+        "schedule": crontab(minute="*/5"),
+    },
     "evaluate-operational-alerts": {
         "task": "apps.operations.tasks.evaluate_operational_alerts_task",
         "schedule": crontab(minute="*/5"),

@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User, UserRole
 from apps.accounts.services.access_control import is_delegated_admin
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
-from apps.approvals.models import ApprovalBusinessCalendar, ApprovalWorkflow, ApprovalWorkflowStep
+from apps.approvals.models import ApprovalBackupApprover, ApprovalBusinessCalendar, ApprovalWorkflow, ApprovalWorkflowStep
 from apps.approvals.services.workflow_preview import preview_workflow
 from apps.api.identity_views import is_org_admin
 
@@ -34,6 +34,7 @@ def _workflow_data(workflow):
                 "role_required": step.role_required,
                 "approver_user_id": step.approver_user_id,
                 "fallback_approver_id": step.fallback_approver_id,
+                "backup_approver_ids": list(step.backup_approvers.values_list("id", flat=True)),
                 "department_based": step.department_based,
                 "sla_hours": step.sla_hours,
                 "reminder_before_hours": step.reminder_before_hours,
@@ -59,10 +60,18 @@ def _parse_steps(payload, organization):
     orders = [int(item.get("step_order", 0)) for item in steps]
     if any(order < 1 for order in orders) or len(set(orders)) != len(orders):
         raise ValueError("step_order values must be positive and unique.")
+    backup_ids = {
+        int(backup_id)
+        for item in steps
+        for backup_id in item.get("backup_approver_ids", [])
+        if backup_id
+    }
     users = {
         user.pk: user
         for user in User.objects.filter(
-            pk__in={item.get("approver_user_id") for item in steps} | {item.get("fallback_approver_id") for item in steps},
+            pk__in={item.get("approver_user_id") for item in steps}
+            | {item.get("fallback_approver_id") for item in steps}
+            | backup_ids,
             profile__organization=organization,
             is_active=True,
         )
@@ -74,10 +83,15 @@ def _parse_steps(payload, organization):
             raise ValueError("role_required is not supported.")
         approver_id = item.get("approver_user_id")
         fallback_id = item.get("fallback_approver_id")
+        backup_ids_for_step = [
+            int(value) for value in item.get("backup_approver_ids", []) if value
+        ]
         if approver_id and int(approver_id) not in users:
             raise ValueError("approver_user_id must belong to the organization.")
         if fallback_id and int(fallback_id) not in users:
             raise ValueError("fallback_approver_id must belong to the organization.")
+        if any(value not in users for value in backup_ids_for_step):
+            raise ValueError("backup_approver_ids must belong to the organization.")
         rules = item.get("condition_rules", {})
         if not isinstance(rules, dict):
             raise ValueError("condition_rules must be a JSON object.")
@@ -88,6 +102,7 @@ def _parse_steps(payload, organization):
             "role_required": role,
             "approver_user_id": int(approver_id) if approver_id else None,
             "fallback_approver_id": int(fallback_id) if fallback_id else None,
+            "backup_approver_ids": backup_ids_for_step,
             "department_based": bool(item.get("department_based", False)),
             "sla_hours": max(1, int(item.get("sla_hours", 24))),
             "reminder_before_hours": max(0, int(item.get("reminder_before_hours", 4))),
@@ -140,9 +155,22 @@ class WorkflowBuilderView(APIView):
         workflow = ApprovalWorkflow.objects.create(
             organization=organization, created_by=request.user, **values,
         )
-        ApprovalWorkflowStep.objects.bulk_create([
-            ApprovalWorkflowStep(workflow=workflow, **step) for step in steps
+        workflow_steps = ApprovalWorkflowStep.objects.bulk_create([
+            ApprovalWorkflowStep(
+                workflow=workflow,
+                **{key: value for key, value in step.items() if key != "backup_approver_ids"},
+            )
+            for step in steps
         ])
+        for workflow_step, step in zip(workflow_steps, steps):
+            ApprovalBackupApprover.objects.bulk_create([
+                ApprovalBackupApprover(
+                    workflow_step=workflow_step,
+                    approver_id=backup_id,
+                    priority=priority,
+                )
+                for priority, backup_id in enumerate(step["backup_approver_ids"])
+            ])
         return Response(_workflow_data(workflow), status=201)
 
 
@@ -175,9 +203,22 @@ class WorkflowBuilderDetailView(APIView):
         workflow.version += 1
         workflow.save(update_fields=[*values.keys(), "version", "updated_at"])
         workflow.steps.all().delete()
-        ApprovalWorkflowStep.objects.bulk_create([
-            ApprovalWorkflowStep(workflow=workflow, **step) for step in steps
+        workflow_steps = ApprovalWorkflowStep.objects.bulk_create([
+            ApprovalWorkflowStep(
+                workflow=workflow,
+                **{key: value for key, value in step.items() if key != "backup_approver_ids"},
+            )
+            for step in steps
         ])
+        for workflow_step, step in zip(workflow_steps, steps):
+            ApprovalBackupApprover.objects.bulk_create([
+                ApprovalBackupApprover(
+                    workflow_step=workflow_step,
+                    approver_id=backup_id,
+                    priority=priority,
+                )
+                for priority, backup_id in enumerate(step["backup_approver_ids"])
+            ])
         workflow.refresh_from_db()
         return Response(_workflow_data(workflow))
 

@@ -139,6 +139,13 @@ def run_sla_monitor_task():
 
     return run_sla_monitor()
 
+
+@shared_task
+def run_approval_reassignment_task():
+    from apps.approvals.services.auto_reassignment import reassign_overdue_steps
+
+    return reassign_overdue_steps()
+
 @shared_task
 def retry_notification_delivery_task(delivery_log_id):
     try:
