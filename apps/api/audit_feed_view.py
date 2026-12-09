@@ -51,5 +51,7 @@ class AuditFeedView(APIView):
             "message": item.message,
             "actor": item.user.display_name if item.user_id else None,
             "created_at": item.created_at.isoformat(),
+            "previous_hash": item.previous_hash,
+            "event_hash": item.event_hash,
         } for item in page]
         return paginator.get_paginated_response(data)

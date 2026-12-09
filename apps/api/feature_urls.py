@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.api.audit_feed_view import AuditFeedView
 from apps.api.audit_export_view import AuditExportView
+from apps.api.audit_verify_view import AuditChainVerificationView
 from apps.api.template_views import (
     RequestTemplateDetailView,
     RequestTemplateListView,
@@ -62,6 +63,7 @@ urlpatterns = [
     ),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
+    path("audit-logs/verify/", AuditChainVerificationView.as_view(), name="audit-verify"),
     path("templates/", RequestTemplateListView.as_view(), name="request-template-list"),
     path("templates/<int:pk>/", RequestTemplateDetailView.as_view(), name="request-template-detail"),
     path("templates/<int:pk>/use/", RequestTemplateUseView.as_view(), name="request-template-use"),

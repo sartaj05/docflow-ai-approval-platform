@@ -235,6 +235,9 @@ class OpenAPISchemaView(APIView):
             "/audit-logs/export/": {
                 "get": operation("Export organization audit logs", "CSV audit export."),
             },
+            "/audit-logs/verify/": {
+                "get": operation("Verify the audit hash chain", "Chain verification result."),
+            },
             "/requests/{id}/audit/": {
                 "parameters": [path_parameter("id")],
                 "get": operation("Read request audit history", "Audit events for an authorized request."),

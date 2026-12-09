@@ -44,6 +44,8 @@ class AuditLogAdmin(admin.ModelAdmin):
         "ip_address",
         "user_agent",
         "extra_data",
+        "previous_hash",
+        "event_hash",
         "created_at",
     ]
 

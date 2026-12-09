@@ -48,6 +48,7 @@ Authenticated API users are limited to 120 requests per minute. Token issue and 
 | GET | /search/ | Search authorized requests, users, departments, documents, and audit logs |
 | GET | /search/suggestions/?q=... | Get request title or number suggestions |
 | GET | /audit-logs/ | Browse organization audit events (organization admins and auditors) |
+| GET | /audit-logs/verify/ | Verify the organization audit hash chain |
 | GET | /requests/{id}/audit/ | Read audit events for an authorized request |
 | GET | /requests/{id}/discussion/ | List request discussion threads |
 | POST | /requests/{id}/discussion/comments/ | Add a discussion comment; message supports @username mentions |
