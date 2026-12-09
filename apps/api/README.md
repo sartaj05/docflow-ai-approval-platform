@@ -8,7 +8,7 @@ The API uses Django REST Framework and requires an authenticated user with an ac
 
 The OpenAPI 3 schema is available at GET /api/v1/schema/ or GET /api/v2/schema/. The version root lists the available resources and returns the `X-DocFlow-API-Version` response header.
 
-Authenticated API users are limited to 120 requests per minute. Token issue and rotation requests are limited to 5 per hour.
+Authenticated API users are limited to 120 requests per minute. Token issue and rotation requests are limited to 5 per hour. OIDC clients start an authorization-code flow with GET /api/v1/auth/sso/{provider_id}/start/ and return to the registered SSO redirect URI after GET /api/v1/auth/sso/callback/ validates the state, nonce, issuer, audience, and ID-token signature.
 
 ## Endpoints
 
@@ -35,6 +35,8 @@ Authenticated API users are limited to 120 requests per minute. Token issue and 
 | POST | /notifications/read-all/ | Mark all notifications as read |
 | GET, PATCH | /notifications/preferences/ | Read or update the user's preferences |
 | POST, DELETE | /auth/token/ | Issue, rotate, or revoke the current user's API token |
+| GET | /auth/sso/{provider_id}/start/ | Return a signed OIDC authorization URL for a registered redirect URI |
+| GET | /auth/sso/callback/ | Validate the OIDC callback and redirect with an API token handoff |
 | GET | /reports/summary/ | Read request, department, and risk summaries |
 | GET | /reports/requests.csv | Export filtered requests to CSV |
 | GET | /profile/ | Read the authenticated user's profile |

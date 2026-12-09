@@ -39,6 +39,23 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> startOidcLogin({
+    required int providerId,
+    String? redirectUri,
+  }) async {
+    final response = await _client.get(
+      _endpoint(
+        'auth/sso/$providerId/start/',
+        queryParameters: {
+          if (redirectUri != null && redirectUri.isNotEmpty)
+            'redirect_uri': redirectUri,
+        },
+      ),
+      headers: const {'Accept': 'application/json'},
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> fetchProfile(String token) async {
     final response = await _client.get(
       _endpoint('profile/'),

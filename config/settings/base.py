@@ -438,6 +438,15 @@ AI_SERVICE_TIMEOUT = config(
 
 SSO_ENABLED = config("SSO_ENABLED", default=False, cast=bool)
 SSO_HTTP_TIMEOUT = config("SSO_HTTP_TIMEOUT", default=10, cast=int)
+SSO_ALLOWED_REDIRECT_URIS = config(
+    "SSO_ALLOWED_REDIRECT_URIS",
+    default="docflow://auth/callback",
+    cast=Csv(),
+)
+SSO_DEFAULT_REDIRECT_URI = config(
+    "SSO_DEFAULT_REDIRECT_URI",
+    default="docflow://auth/callback",
+)
 
 AI_REVIEW_CONFIDENCE_THRESHOLD = config(
     "AI_REVIEW_CONFIDENCE_THRESHOLD",
