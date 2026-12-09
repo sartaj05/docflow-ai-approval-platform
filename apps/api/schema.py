@@ -205,6 +205,177 @@ class OpenAPISchemaView(APIView):
             "/webhooks/deliveries/": {
                 "get": operation("List webhook deliveries", "Recent webhook delivery attempts."),
             },
+            "/profile/": {
+                "get": operation("Read the current profile", "Authenticated profile and organization context."),
+            },
+            "/profile/contact/": {
+                "patch": operation("Update profile contact details", "Updated profile."),
+            },
+            "/search/": {
+                "get": operation(
+                    "Search authorized workspace records",
+                    "Requests, users, departments, documents, and audit logs.",
+                ),
+            },
+            "/search/suggestions/": {
+                "get": operation("Suggest matching requests", "Request title and number suggestions."),
+            },
+            "/search/saved-filters/": {
+                "get": operation("List saved search filters", "User and organization-scoped saved filters."),
+                "post": operation("Create a saved search filter", "Created saved filter.", status="201"),
+            },
+            "/search/saved-filters/{id}/": {
+                "parameters": [path_parameter("id")],
+                "patch": operation("Update a saved search filter", "Updated saved filter."),
+                "delete": operation("Delete a saved search filter", "Saved filter removed.", status="204"),
+            },
+            "/audit-logs/": {
+                "get": operation("Browse organization audit logs", "Paginated audit events for authorized roles."),
+            },
+            "/audit-logs/export/": {
+                "get": operation("Export organization audit logs", "CSV audit export."),
+            },
+            "/requests/{id}/audit/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Read request audit history", "Audit events for an authorized request."),
+            },
+            "/requests/{id}/discussion/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("List request discussion comments", "Discussion threads for an authorized request."),
+            },
+            "/requests/{id}/discussion/comments/": {
+                "parameters": [path_parameter("id")],
+                "post": operation("Add a request discussion comment", "Created comment.", status="201"),
+            },
+            "/requests/{id}/watchers/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("List request watchers", "Active watchers on an authorized request."),
+            },
+            "/requests/{id}/watch/preferences/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Read watcher preferences", "Current watcher notification settings."),
+                "patch": operation("Update watcher preferences", "Updated watcher notification settings."),
+            },
+            "/requests/{id}/certificate/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Read approval certificate metadata", "Certificate metadata for an approved request."),
+            },
+            "/requests/{id}/certificate.pdf/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Download an approval certificate", "Certificate PDF."),
+            },
+            "/requests/{id}/approval-actions/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Read approval action history", "Paginated approval actions."),
+            },
+            "/templates/": {
+                "get": operation("List request templates", "Organization request templates."),
+                "post": operation("Create a request template", "Created request template.", status="201"),
+            },
+            "/templates/{id}/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Read a request template", "Request template details."),
+                "patch": operation("Update a request template", "Updated request template."),
+                "delete": operation("Delete a request template", "Request template removed.", status="204"),
+            },
+            "/templates/{id}/use/": {
+                "parameters": [path_parameter("id")],
+                "post": operation("Create a draft from a request template", "Created request draft.", status="201"),
+            },
+            "/delegations/": {
+                "get": operation("List approval delegations", "Visible organization delegations."),
+            },
+            "/delegations/create/": {
+                "post": operation("Create an approval delegation", "Created delegation.", status="201"),
+            },
+            "/delegations/{id}/deactivate/": {
+                "parameters": [path_parameter("id")],
+                "post": operation("Deactivate an approval delegation", "Deactivated delegation."),
+            },
+            "/delegation-candidates/": {
+                "get": operation("List delegation candidates", "Eligible organization users."),
+            },
+            "/policies/": {
+                "get": operation("List approval policies", "Organization policy rules."),
+            },
+            "/policy-evaluations/": {
+                "get": operation("List policy evaluations", "Paginated policy evaluation history."),
+            },
+            "/policies/simulate/": {
+                "post": operation("Simulate approval policy rules", "Policy simulation result."),
+            },
+            "/ai-review/queue/": {
+                "get": operation("List AI review queue", "Attachments requiring human AI review."),
+            },
+            "/ai-review/{attachment_pk}/decision/": {
+                "parameters": [path_parameter("attachment_pk")],
+                "post": operation("Record an AI review decision", "Updated AI review result."),
+            },
+            "/identity/providers/": {
+                "get": operation("List identity providers", "Active organization SSO providers."),
+                "post": operation("Create an identity provider", "Created identity provider.", status="201"),
+            },
+            "/identity/scim-tokens/": {
+                "get": operation("List SCIM tokens", "Organization SCIM token metadata."),
+                "post": operation("Issue a SCIM token", "New SCIM token secret.", status="201"),
+                "delete": operation("Revoke a SCIM token", "SCIM token revoked.", status="204"),
+            },
+            "/attachments/{attachment_pk}/versions/": {
+                "parameters": [path_parameter("attachment_pk")],
+                "get": operation("List document versions", "Authorized historical document versions."),
+            },
+            "/attachments/{attachment_pk}/versions/{version_pk}/compare/": {
+                "parameters": [path_parameter("attachment_pk"), path_parameter("version_pk")],
+                "get": operation("Compare a document version", "Extracted text difference."),
+            },
+            "/attachments/{attachment_pk}/versions/{version_pk}/download/": {
+                "parameters": [path_parameter("attachment_pk"), path_parameter("version_pk")],
+                "get": operation("Download a historical document version", "Historical file content."),
+            },
+            "/attachments/{attachment_pk}/versions/{version_pk}/restore/": {
+                "parameters": [path_parameter("attachment_pk"), path_parameter("version_pk")],
+                "post": operation("Restore a document version", "Restored document version."),
+            },
+            "/attachments/{attachment_pk}/manual-correction/": {
+                "parameters": [path_parameter("attachment_pk")],
+                "patch": operation("Save corrected document text", "Updated extracted text."),
+            },
+            "/attachments/{attachment_pk}/reprocess-ai/": {
+                "parameters": [path_parameter("attachment_pk")],
+                "post": operation("Reprocess document AI analysis", "Queued AI reprocessing."),
+            },
+            "/attachments/{attachment_pk}/ai-history/": {
+                "parameters": [path_parameter("attachment_pk")],
+                "get": operation("List document AI history", "Paginated AI processing history."),
+            },
+            "/requests/{id}/share-links/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("List request share links", "Share links the user may manage."),
+            },
+            "/requests/{id}/share-links/create/": {
+                "parameters": [path_parameter("id")],
+                "post": operation("Create a request share link", "Created expiring share link.", status="201"),
+            },
+            "/reports/departments.csv": {
+                "get": operation("Export department report", "Department report CSV."),
+            },
+            "/reports/risks.csv": {
+                "get": operation("Export risk report", "Risk report CSV."),
+            },
+            "/notifications/deliveries/": {
+                "get": operation("List notification deliveries", "Notification delivery status."),
+            },
+            "/notifications/deliveries/{delivery_pk}/retry/": {
+                "parameters": [path_parameter("delivery_pk")],
+                "post": operation("Retry a notification delivery", "Retry result."),
+            },
+            "/reminders/": {
+                "get": operation("List approval reminders", "Visible reminder history."),
+            },
+            "/approval-steps/{step_pk}/reminders/": {
+                "parameters": [path_parameter("step_pk")],
+                "post": operation("Send an approval reminder", "Reminder result."),
+            },
             "/auth/token/": {
                 "post": operation(
                     "Issue or rotate the current user's API token",
@@ -224,8 +395,15 @@ class OpenAPISchemaView(APIView):
                 "version": "1.0.0",
                 "description": "Authenticated, organization-scoped document approval API.",
             },
-            "servers": [{"url": request.build_absolute_uri("/api/v1/")}],
-            "security": [{"basicAuth": []}, {"sessionAuth": []}],
+            "servers": [
+                {"url": request.build_absolute_uri("/api/v1/")},
+                {"url": request.build_absolute_uri("/api/v2/")},
+            ],
+            "security": [
+                {"basicAuth": []},
+                {"sessionAuth": []},
+                {"tokenAuth": []},
+            ],
             "paths": paths,
             "components": {
                 "securitySchemes": {

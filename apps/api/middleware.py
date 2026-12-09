@@ -8,5 +8,4 @@ class APIVersionMiddleware:
             response["X-DocFlow-API-Version"] = "v2"
         elif request.path.startswith("/api/v1/"):
             response["X-DocFlow-API-Version"] = "v1"
-            response["Deprecation"] = "true"
         return response

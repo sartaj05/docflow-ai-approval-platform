@@ -1,10 +1,12 @@
 # DocFlow AI REST API
 
-Base URL: /api/v1/
+Base URLs: /api/v1/ and /api/v2/
+
+The v1 and v2 routes currently expose the same stable contract. v1 remains supported for existing clients; v2 is available for clients that want an explicit current-version base URL. A breaking API change must introduce a new version contract and update the OpenAPI schema before v1 is deprecated.
 
 The API uses Django REST Framework and requires an authenticated user with an active account and organization. Request and attachment visibility follows the user's role and organization. Authentication supports sessions, HTTP Basic, and per-user API tokens. Use HTTPS for remote access. Create or rotate a token with POST /api/v1/auth/token/; revoke it with DELETE /api/v1/auth/token/. Send the returned value in the Authorization header as Token followed by the token.
 
-The OpenAPI 3 schema is available at GET /api/v1/schema/. The version root at GET /api/v1/ lists the available resources.
+The OpenAPI 3 schema is available at GET /api/v1/schema/ or GET /api/v2/schema/. The version root lists the available resources and returns the `X-DocFlow-API-Version` response header.
 
 Authenticated API users are limited to 120 requests per minute. Token issue and rotation requests are limited to 5 per hour.
 

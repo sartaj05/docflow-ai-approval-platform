@@ -111,3 +111,42 @@ class OrganizationAuthorizationTests(TestCase):
         self.assertEqual(second.status_code, 201)
         self.assertEqual(second.json()["id"], first.json()["id"])
         self.assertEqual(IdempotencyKey.objects.filter(user=self.staff).count(), 1)
+
+
+class APIVersionContractTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="API Contract Org",
+            email="api-contract@example.com",
+        )
+        self.user = User.objects.create_user(
+            username="api-contract-user",
+            email="api-contract-user@example.com",
+            password="test-password",
+        )
+        self.user.profile.organization = self.organization
+        self.user.profile.role = UserRole.ORG_ADMIN
+        self.user.profile.save()
+        self.client.force_login(self.user)
+
+    def test_v1_and_v2_roots_expose_their_version_without_deprecation(self):
+        v1 = self.client.get("/api/v1/")
+        v2 = self.client.get("/api/v2/")
+
+        self.assertEqual(v1.status_code, 200)
+        self.assertEqual(v2.status_code, 200)
+        self.assertEqual(v1.json()["version"], "v1")
+        self.assertEqual(v2.json()["version"], "v2")
+        self.assertEqual(v1["X-DocFlow-API-Version"], "v1")
+        self.assertEqual(v2["X-DocFlow-API-Version"], "v2")
+        self.assertNotIn("Deprecation", v1)
+
+    def test_schema_documents_shared_versions_and_token_auth(self):
+        response = self.client.get("/api/v1/schema/")
+
+        self.assertEqual(response.status_code, 200)
+        schema = response.json()
+        self.assertEqual(len(schema["servers"]), 2)
+        self.assertIn("/search/", schema["paths"])
+        self.assertIn("/requests/{id}/discussion/", schema["paths"])
+        self.assertIn({"tokenAuth": []}, schema["security"])
