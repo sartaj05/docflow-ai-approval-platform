@@ -421,6 +421,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=0, minute=40),
     },
 
+    "run-scheduled-reports": {
+        "task": "apps.reports.tasks.run_scheduled_reports_task",
+        "schedule": crontab(minute=0),
+    },
+
     "scheduled-backup-cleanup": {
         "task": "apps.dashboard.tasks.scheduled_backup_cleanup_task",
         "schedule": crontab(hour=2, minute=0),

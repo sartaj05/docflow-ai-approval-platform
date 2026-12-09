@@ -7,7 +7,7 @@ from apps.reports.models import (
     ApprovalCertificateSignature,
     RequestShareLink,
 )
-from apps.reports.models import ApprovalCertificateSignature, RequestShareLink
+from apps.reports.models import ApprovalCertificateSignature, RequestShareLink, ScheduledReport
 @admin.register(RequestShareLink)
 class RequestShareLinkAdmin(admin.ModelAdmin):
     list_display = [
@@ -158,6 +158,23 @@ class ApprovalCertificateSignatureAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+
+@admin.register(ScheduledReport)
+class ScheduledReportAdmin(admin.ModelAdmin):
+    list_display = [
+        "name",
+        "organization",
+        "report_type",
+        "frequency",
+        "next_run_at",
+        "last_status",
+        "is_active",
+    ]
+    list_filter = ["organization", "report_type", "frequency", "last_status", "is_active"]
+    search_fields = ["name", "organization__name", "created_by__email"]
+    autocomplete_fields = ["organization", "created_by"]
+    readonly_fields = ["last_run_at", "last_status", "last_error", "created_at", "updated_at"]
 
     def has_add_permission(self, request):
         return False

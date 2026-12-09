@@ -282,3 +282,57 @@ class ElectronicSignatureRequest(models.Model):
 
     def __str__(self):
         return f"{self.document_request.request_number} - {self.get_status_display()}"
+
+
+class ScheduledReport(models.Model):
+    class ReportType(models.TextChoices):
+        REQUESTS = "REQUESTS", "Approval requests"
+        ANALYTICS = "ANALYTICS", "Approval analytics"
+
+    class Frequency(models.TextChoices):
+        DAILY = "DAILY", "Daily"
+        WEEKLY = "WEEKLY", "Weekly"
+        MONTHLY = "MONTHLY", "Monthly"
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="scheduled_reports",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_scheduled_reports",
+        null=True,
+        blank=True,
+    )
+    name = models.CharField(max_length=150)
+    report_type = models.CharField(
+        max_length=20,
+        choices=ReportType.choices,
+        default=ReportType.REQUESTS,
+    )
+    frequency = models.CharField(
+        max_length=20,
+        choices=Frequency.choices,
+        default=Frequency.WEEKLY,
+    )
+    recipient_emails = models.JSONField(default=list)
+    filters = models.JSONField(default=dict, blank=True)
+    next_run_at = models.DateTimeField(default=timezone.now)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_status = models.CharField(max_length=20, blank=True)
+    last_error = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["next_run_at", "name"]
+        indexes = [
+            models.Index(fields=["organization", "is_active", "next_run_at"]),
+            models.Index(fields=["last_status"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} - {self.organization.name}"
