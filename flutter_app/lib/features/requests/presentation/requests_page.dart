@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../../documents/data/documents_repository.dart';
 import '../../documents/presentation/document_manager_page.dart';
+import '../../collaboration/data/collaboration_repository.dart';
+import '../../collaboration/presentation/collaboration_card.dart';
 import '../data/request_models.dart';
 import '../data/requests_repository.dart';
 import 'request_form_page.dart';
@@ -316,6 +318,7 @@ class RequestDetailPage extends StatefulWidget {
 class _RequestDetailPageState extends State<RequestDetailPage> {
   late Future<ApprovalRequestDetail> _requestFuture;
   late final DocumentsRepository _documentsRepository;
+  late final CollaborationRepository _collaborationRepository;
   String? _actionError;
   bool _actionInProgress = false;
 
@@ -324,6 +327,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
     super.initState();
     _requestFuture = widget.repository.fetchRequest(widget.requestId);
     _documentsRepository = DocumentsRepository(
+      apiClient: widget.repository.apiClient,
+      token: widget.repository.token,
+    );
+    _collaborationRepository = CollaborationRepository(
       apiClient: widget.repository.apiClient,
       token: widget.repository.token,
     );
@@ -372,6 +379,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             onOpenDocuments: () => _openDocuments(request, canManage),
             watchRepository: widget.repository,
             currentUserId: widget.currentUserId,
+            collaborationRepository: _collaborationRepository,
           );
         },
       ),
@@ -466,6 +474,7 @@ class _RequestDetailContent extends StatelessWidget {
     required this.onOpenDocuments,
     required this.watchRepository,
     required this.currentUserId,
+    required this.collaborationRepository,
   });
 
   final ApprovalRequestDetail request;
@@ -478,6 +487,7 @@ class _RequestDetailContent extends StatelessWidget {
   final VoidCallback onOpenDocuments;
   final RequestsRepository watchRepository;
   final int? currentUserId;
+  final CollaborationRepository collaborationRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -509,6 +519,11 @@ class _RequestDetailContent extends StatelessWidget {
                   repository: watchRepository,
                   requestId: request.id,
                   currentUserId: currentUserId,
+                ),
+                const SizedBox(height: 16),
+                CollaborationCard(
+                  repository: collaborationRepository,
+                  requestId: request.id,
                 ),
                 const SizedBox(height: 16),
                 _DetailSection(

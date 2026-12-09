@@ -392,6 +392,52 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchRequestTimeline({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/timeline/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchRequestDiscussion({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/discussion/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createRequestDiscussionComment({
+    required String token,
+    required int requestId,
+    required String message,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/discussion/comments/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'message': message}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchRequestAudit({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/audit/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
   Future<Map<String, dynamic>> search({
     required String token,
     Map<String, String> filters = const {},
