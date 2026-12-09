@@ -3,6 +3,7 @@ from django import forms
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import (
     ApprovalPolicy,
+    ApprovalBusinessCalendar,
     ApprovalWorkflow,
     ApprovalWorkflowStep,
     DocumentRequest,
@@ -184,6 +185,7 @@ class ApprovalWorkflowForm(forms.ModelForm):
             "name",
             "category",
             "description",
+            "business_calendar",
             "is_active",
         ]
 
@@ -202,12 +204,22 @@ class ApprovalWorkflowForm(forms.ModelForm):
                     "placeholder": "Describe when this workflow should be used...",
                 }
             ),
+            "business_calendar": forms.Select(attrs={"class": "form-select"}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
     def __init__(self, *args, organization=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.organization = organization
+        self.fields["business_calendar"].queryset = (
+            ApprovalBusinessCalendar.objects.filter(
+                organization=organization,
+                is_active=True,
+            ).order_by("name")
+            if organization
+            else ApprovalBusinessCalendar.objects.none()
+        )
+        self.fields["business_calendar"].required = False
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()

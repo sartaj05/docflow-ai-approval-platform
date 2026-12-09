@@ -2,6 +2,8 @@ from django.contrib import admin
 
 from apps.approvals.models import (
     ApprovalAction,
+    ApprovalBusinessCalendar,
+    ApprovalBusinessHoliday,
     ApprovalDelegation,
     ApprovalPolicy,
     ApprovalPolicyEvaluation,
@@ -38,6 +40,33 @@ class ApprovalWorkflowStepInline(admin.TabularInline):
     ]
 
 
+@admin.register(ApprovalBusinessCalendar)
+class ApprovalBusinessCalendarAdmin(admin.ModelAdmin):
+    list_display = [
+        "name",
+        "organization",
+        "timezone",
+        "workday_start",
+        "workday_end",
+        "is_active",
+    ]
+    list_filter = ["organization", "timezone", "is_active"]
+    search_fields = ["name", "organization__name"]
+    autocomplete_fields = ["organization"]
+
+
+@admin.register(ApprovalBusinessHoliday)
+class ApprovalBusinessHolidayAdmin(admin.ModelAdmin):
+    list_display = ["date", "name", "calendar", "organization_name"]
+    list_filter = ["calendar", "date"]
+    search_fields = ["name", "calendar__name"]
+    autocomplete_fields = ["calendar"]
+
+    @admin.display(description="Organization")
+    def organization_name(self, obj):
+        return obj.calendar.organization.name
+
+
 @admin.register(RequestTemplate)
 class RequestTemplateAdmin(admin.ModelAdmin):
     list_display = ["name", "organization", "category", "priority", "workflow", "is_active", "created_at"]
@@ -53,6 +82,7 @@ class ApprovalWorkflowAdmin(admin.ModelAdmin):
         "name",
         "organization",
         "category",
+        "business_calendar",
         "is_active",
         "version",
         "step_count",

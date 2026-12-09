@@ -56,6 +56,56 @@ class ApprovalActionType(models.TextChoices):
     REOPENED = "REOPENED", "Reopened"
 
 
+def default_working_days():
+    return [0, 1, 2, 3, 4]
+
+
+class ApprovalBusinessCalendar(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="approval_business_calendars",
+    )
+    name = models.CharField(max_length=120)
+    timezone = models.CharField(max_length=64, default="UTC")
+    workday_start = models.TimeField(default="09:00:00")
+    workday_end = models.TimeField(default="17:00:00")
+    working_days = models.JSONField(default=default_working_days)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = [("organization", "name")]
+        indexes = [
+            models.Index(fields=["organization", "is_active"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.timezone})"
+
+
+class ApprovalBusinessHoliday(models.Model):
+    calendar = models.ForeignKey(
+        ApprovalBusinessCalendar,
+        on_delete=models.CASCADE,
+        related_name="holidays",
+    )
+    date = models.DateField()
+    name = models.CharField(max_length=120)
+
+    class Meta:
+        ordering = ["date"]
+        unique_together = [("calendar", "date")]
+        indexes = [
+            models.Index(fields=["calendar", "date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.date} - {self.name}"
+
+
 class ApprovalWorkflow(models.Model):
     organization = models.ForeignKey(
         "organizations.Organization",
@@ -72,6 +122,15 @@ class ApprovalWorkflow(models.Model):
     )
 
     description = models.TextField(blank=True)
+
+    business_calendar = models.ForeignKey(
+        ApprovalBusinessCalendar,
+        on_delete=models.SET_NULL,
+        related_name="workflows",
+        blank=True,
+        null=True,
+        help_text="Optional business calendar for timezone-aware SLA deadlines.",
+    )
 
     is_active = models.BooleanField(default=True)
 

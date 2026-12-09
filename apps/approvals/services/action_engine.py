@@ -9,6 +9,7 @@ from apps.approvals.models import (
 )
 from apps.approvals.services.delegation_engine import resolve_delegated_approver
 from apps.approvals.services.workflow_engine import get_next_stage_steps
+from apps.approvals.services.business_calendar import add_business_hours
 from apps.notifications.services.notification_service import (
     notify_approval_assigned,
     notify_request_approved,
@@ -81,7 +82,14 @@ def activate_next_step(next_step, actor=None):
         if next_step.workflow_step:
             sla_hours = next_step.workflow_step.sla_hours
 
-        next_step.due_at = timezone.now() + timezone.timedelta(hours=sla_hours)
+        business_calendar = None
+        if next_step.workflow_step_id:
+            business_calendar = next_step.workflow_step.workflow.business_calendar
+        next_step.due_at = add_business_hours(
+            timezone.now(),
+            sla_hours,
+            business_calendar,
+        )
 
     next_step.is_overdue = False
     next_step.reminder_sent_at = None

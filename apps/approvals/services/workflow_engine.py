@@ -10,6 +10,7 @@ from apps.approvals.models import (
 from apps.approvals.services.policy_engine import get_latest_fixed_approver_from_policy
 from apps.approvals.services.delegation_engine import resolve_delegated_approver
 from apps.approvals.services.condition_engine import evaluate_condition_rules
+from apps.approvals.services.business_calendar import add_business_hours
 
 
 def get_active_stage_steps(document_request):
@@ -272,7 +273,11 @@ def generate_approval_steps_for_request(document_request):
             ),
             is_current=is_first_step,
             due_at=(
-                now + timezone.timedelta(hours=workflow_step.sla_hours)
+                add_business_hours(
+                    now,
+                    workflow_step.sla_hours,
+                    workflow.business_calendar,
+                )
                 if is_condition_match
                 else None
             ),
