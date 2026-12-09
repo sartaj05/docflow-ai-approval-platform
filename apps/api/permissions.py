@@ -1,6 +1,7 @@
 from rest_framework.permissions import BasePermission
 
 from apps.accounts.models import UserRole
+from apps.accounts.services.access_control import granted_request_ids
 from apps.approvals.models import ApprovalWorkflow, DocumentRequest
 from apps.departments.models import Department
 
@@ -57,11 +58,12 @@ def scoped_requests(user):
     if profile.role == UserRole.ORG_ADMIN or profile.role == UserRole.AUDITOR:
         return base
     if profile.role == UserRole.DEPARTMENT_HEAD:
-        return base.filter(department_id=profile.department_id) if profile.department_id else base.none()
+        role_scope = base.filter(department_id=profile.department_id) if profile.department_id else base.none()
+        return (base.filter(pk__in=granted_request_ids(user, organization)) | role_scope).distinct()
     if profile.role == UserRole.STAFF:
-        return base.filter(created_by=user)
+        return (base.filter(pk__in=granted_request_ids(user, organization)) | base.filter(created_by=user)).distinct()
     if profile.role == UserRole.APPROVER:
-        return base.filter(approval_steps__assigned_to=user).distinct()
+        return (base.filter(pk__in=granted_request_ids(user, organization)) | base.filter(approval_steps__assigned_to=user)).distinct()
     return base.none()
 
 

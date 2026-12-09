@@ -326,3 +326,87 @@ class AuthRefreshToken(models.Model):
         if token:
             cls.objects.filter(pk=token.pk).update(last_used_at=timezone.now())
         return token
+
+
+class ResourceAccessGrant(models.Model):
+    class ResourceType(models.TextChoices):
+        REQUEST = "REQUEST", "Approval request"
+        DOCUMENT = "DOCUMENT", "Document"
+        WORKFLOW = "WORKFLOW", "Workflow"
+        REPORT = "REPORT", "Report"
+
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE,
+        related_name="resource_access_grants",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="resource_access_grants",
+    )
+    resource_type = models.CharField(max_length=20, choices=ResourceType.choices)
+    resource_id = models.PositiveBigIntegerField()
+    permissions = models.JSONField(default=list)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="granted_resource_access", null=True, blank=True,
+    )
+    expires_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="revoked_resource_access", null=True, blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "resource_type", "resource_id"]),
+            models.Index(fields=["user", "is_active", "expires_at"]),
+        ]
+
+    @property
+    def is_current(self):
+        return self.is_active and (
+            self.expires_at is None or self.expires_at > timezone.now()
+        )
+
+
+class DelegatedAdminGrant(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE,
+        related_name="delegated_admin_grants",
+    )
+    delegate = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="delegated_admin_grants",
+    )
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="created_delegated_admin_grants", null=True, blank=True,
+    )
+    scopes = models.JSONField(default=list)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="revoked_delegated_admin_grants", null=True, blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "delegate", "is_active"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    @property
+    def is_current(self):
+        return self.is_active and (
+            self.expires_at is None or self.expires_at > timezone.now()
+        )

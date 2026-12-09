@@ -43,6 +43,12 @@ from apps.api.user_admin_views import (
     UserAdminListView,
     UserAdminPasswordResetView,
 )
+from apps.api.permission_views import (
+    DelegatedAdminGrantRevokeView,
+    DelegatedAdminGrantView,
+    ResourceGrantRevokeView,
+    ResourceGrantView,
+)
 
 
 urlpatterns = [
@@ -63,6 +69,10 @@ urlpatterns = [
         UserAdminPasswordResetView.as_view(),
         name="user-admin-reset-password",
     ),
+    path("permissions/grants/", ResourceGrantView.as_view(), name="resource-grant-list"),
+    path("permissions/grants/<int:pk>/revoke/", ResourceGrantRevokeView.as_view(), name="resource-grant-revoke"),
+    path("permissions/delegated-admins/", DelegatedAdminGrantView.as_view(), name="delegated-admin-list"),
+    path("permissions/delegated-admins/<int:pk>/revoke/", DelegatedAdminGrantRevokeView.as_view(), name="delegated-admin-revoke"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("audit-logs/verify/", AuditChainVerificationView.as_view(), name="audit-verify"),
