@@ -40,14 +40,6 @@ def deliver_webhook_task(self, delivery_id):
         delivery.save(update_fields=["status", "error_message", "updated_at"])
         return {"success": False, "delivery_id": delivery.pk, "error": str(exc)}
 
-
-@shared_task
-def deliver_chat_notification_task(delivery_id):
-    delivery = ChatNotificationDelivery.objects.select_related("channel").filter(pk=delivery_id).first()
-    if not delivery:
-        return {"success": False, "error": "Chat delivery not found."}
-    return send_chat_notification(delivery)
-
     now = timezone.now()
     delivery.attempt_count += 1
     delivery.status = WebhookDeliveryStatus.RETRYING
@@ -127,3 +119,11 @@ def deliver_chat_notification_task(delivery_id):
         )
         logger.exception("Webhook delivery failed permanently: %s", delivery_id)
         return {"success": False, "delivery_id": delivery.pk, "error": str(exc)}
+
+
+@shared_task
+def deliver_chat_notification_task(delivery_id):
+    delivery = ChatNotificationDelivery.objects.select_related("channel").filter(pk=delivery_id).first()
+    if not delivery:
+        return {"success": False, "error": "Chat delivery not found."}
+    return send_chat_notification(delivery)
