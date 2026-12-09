@@ -120,6 +120,15 @@ def queue_webhook_event(document_request, event_type, actor=None, approval_step=
         actor=actor,
         approval_step=approval_step,
     )
+    from apps.integrations.services.automation import emit_automation_event
+    emit_automation_event(
+        document_request=document_request,
+        event_type=event_type,
+        event_key=": ".join(
+            [str(event_type), str(document_request.pk), str(approval_step.pk if approval_step else "")]
+        ).replace(": ", ":"),
+        payload=payload,
+    )
     queued = []
     for endpoint in endpoints:
         if not endpoint.subscribes_to(event_type):

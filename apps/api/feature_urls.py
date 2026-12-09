@@ -62,6 +62,7 @@ from apps.api.ai_governance_views import AIEvaluationRunView, AIModelConfigView,
 from apps.api.signature_provider_views import SignatureProviderConfigView, SignatureProviderEnvelopeView
 from apps.api.billing_views import BillingPlanView, BillingSubscriptionView, BillingUsageView
 from apps.api.service_account_views import ServiceAccountKeyView, ServiceAccountView
+from apps.api.automation_views import AutomationExecutionView, AutomationRuleView
 
 
 urlpatterns = [
@@ -76,6 +77,8 @@ urlpatterns = [
     path("billing/usage/", BillingUsageView.as_view(), name="billing-usage"),
     path("service-accounts/", ServiceAccountView.as_view(), name="service-account-list"),
     path("service-accounts/<int:account_pk>/keys/", ServiceAccountKeyView.as_view(), name="service-account-keys"),
+    path("automation/rules/", AutomationRuleView.as_view(), name="automation-rules"),
+    path("automation/executions/", AutomationExecutionView.as_view(), name="automation-executions"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

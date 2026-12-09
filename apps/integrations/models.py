@@ -238,3 +238,71 @@ class ChatNotificationDelivery(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["event_type", "status"])]
+
+
+class AutomationRule(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="automation_rules",
+    )
+    name = models.CharField(max_length=150)
+    event_type = models.CharField(max_length=80)
+    conditions = models.JSONField(default=dict, blank=True)
+    actions = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_automation_rules",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="unique_automation_rule_name",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "event_type", "is_active"]),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class AutomationExecution(models.Model):
+    class Status(models.TextChoices):
+        SUCCEEDED = "SUCCEEDED", "Succeeded"
+        FAILED = "FAILED", "Failed"
+
+    rule = models.ForeignKey(
+        AutomationRule,
+        on_delete=models.CASCADE,
+        related_name="executions",
+    )
+    event_key = models.CharField(max_length=255)
+    event_payload = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices)
+    result = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True)
+    executed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-executed_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["rule", "event_key"],
+                name="unique_automation_rule_event",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["rule", "executed_at"]),
+            models.Index(fields=["status", "executed_at"]),
+        ]
