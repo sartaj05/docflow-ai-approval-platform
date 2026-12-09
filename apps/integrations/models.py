@@ -306,3 +306,94 @@ class AutomationExecution(models.Model):
             models.Index(fields=["rule", "executed_at"]),
             models.Index(fields=["status", "executed_at"]),
         ]
+
+
+class AccountingProvider(models.TextChoices):
+    SAP = "SAP", "SAP"
+    NETSUITE = "NETSUITE", "Oracle NetSuite"
+    QUICKBOOKS = "QUICKBOOKS", "QuickBooks"
+    GENERIC = "GENERIC", "Generic ERP"
+
+
+class AccountingIntegration(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="accounting_integrations",
+    )
+    name = models.CharField(max_length=150)
+    provider = models.CharField(max_length=20, choices=AccountingProvider.choices)
+    base_url = models.URLField(max_length=500)
+    access_token = models.CharField(max_length=4096)
+    account_id = models.CharField(max_length=255, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(max_length=20, blank=True, default="")
+    last_sync_error = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_accounting_integrations",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="unique_accounting_integration_name",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "provider", "is_active"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.access_token = encrypt_secret(self.access_token)
+        super().save(*args, **kwargs)
+
+    def get_access_token(self):
+        return decrypt_secret(self.access_token)
+
+
+class AccountingSyncStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    SENT = "SENT", "Sent"
+    FAILED = "FAILED", "Failed"
+
+
+class AccountingSyncJob(models.Model):
+    integration = models.ForeignKey(
+        AccountingIntegration,
+        on_delete=models.CASCADE,
+        related_name="sync_jobs",
+    )
+    document_request = models.ForeignKey(
+        "approvals.DocumentRequest",
+        on_delete=models.SET_NULL,
+        related_name="accounting_sync_jobs",
+        null=True,
+        blank=True,
+    )
+    idempotency_key = models.CharField(max_length=255, unique=True)
+    external_id = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, choices=AccountingSyncStatus.choices, default=AccountingSyncStatus.PENDING)
+    payload = models.JSONField(default=dict, blank=True)
+    response = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["integration", "status", "created_at"]),
+            models.Index(fields=["document_request", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.integration.name} - {self.idempotency_key}"

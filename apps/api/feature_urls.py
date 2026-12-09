@@ -68,6 +68,7 @@ from apps.api.workflow_builder_views import WorkflowPublishView, WorkflowRevisio
 from apps.api.policy_rule_views import AccessPolicyView
 from apps.api.document_security_views import DocumentDLPScanView, DocumentSecurityPolicyView
 from apps.api.semantic_search_views import SemanticSearchAPIView, SearchAlertDetailView, SearchAlertView
+from apps.api.accounting_views import AccountingIntegrationSyncView, AccountingIntegrationView
 
 
 urlpatterns = [
@@ -97,6 +98,8 @@ urlpatterns = [
     path("search/semantic/", SemanticSearchAPIView.as_view(), name="semantic-search"),
     path("search/alerts/", SearchAlertView.as_view(), name="search-alert-list"),
     path("search/alerts/<int:pk>/", SearchAlertDetailView.as_view(), name="search-alert-detail"),
+    path("integrations/accounting/", AccountingIntegrationView.as_view(), name="accounting-integrations"),
+    path("integrations/accounting/<int:pk>/sync/", AccountingIntegrationSyncView.as_view(), name="accounting-integration-sync"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),
