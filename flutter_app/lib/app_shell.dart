@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'features/auth/data/auth_repository.dart';
+import 'core/localization/app_localizations.dart';
 import 'core/navigation/deep_link_router.dart';
 import 'features/admin/data/admin_repository.dart';
 import 'features/admin/presentation/admin_page.dart';
@@ -38,6 +40,7 @@ class AppShell extends StatefulWidget {
     this.currentUserProfile,
     this.initialDeepLink,
     this.searchRepository,
+    this.onLocaleChanged,
   });
 
   final String? displayName;
@@ -53,6 +56,7 @@ class AppShell extends StatefulWidget {
   final UserProfile? currentUserProfile;
   final Uri? initialDeepLink;
   final SearchRepository? searchRepository;
+  final ValueChanged<Locale>? onLocaleChanged;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -173,9 +177,24 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final destinations = _destinationsForCurrentSession();
+    final l10n = AppLocalizations.of(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () =>
+            _selectDestination((_selectedIndex + 1) % destinations.length),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
+            _selectDestination(
+              (_selectedIndex - 1 + destinations.length) % destinations.length,
+            ),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Semantics(
+          namesRoute: true,
+          label: l10n.workspaceLabel,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 960;
         final selected = destinations[_selectedIndex];
 
@@ -186,7 +205,7 @@ class _AppShellState extends State<AppShell> {
                 const Icon(Icons.account_tree_outlined),
                 const SizedBox(width: 10),
                 Text(
-                  isWide ? 'DocFlow AI' : selected.label,
+                  isWide ? l10n.appTitle : selected.label,
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ],
@@ -212,9 +231,22 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
+              if (widget.onLocaleChanged != null)
+                PopupMenuButton<Locale>(
+                  tooltip: l10n.language,
+                  icon: const Icon(Icons.language),
+                  onSelected: widget.onLocaleChanged,
+                  itemBuilder: (context) => [
+                    for (final locale in AppLocalizations.supportedLocales)
+                      PopupMenuItem<Locale>(
+                        value: locale,
+                        child: Text(locale.languageCode.toUpperCase()),
+                      ),
+                  ],
+                ),
               if (widget.onLogout != null)
                 IconButton(
-                  tooltip: 'Sign out',
+                  tooltip: l10n.signOut,
                   onPressed: widget.onLogout,
                   icon: const Icon(Icons.logout),
                 ),
@@ -268,7 +300,10 @@ class _AppShellState extends State<AppShell> {
                   ],
                 ),
         );
-      },
+            },
+          ),
+        ),
+      ),
     );
   }
 
