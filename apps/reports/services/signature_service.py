@@ -60,14 +60,14 @@ def build_verification_url(request, certificate_signature):
     return request.build_absolute_uri(path)
 
 
-def create_or_get_certificate_signature(document_request, request=None):
+def create_or_get_certificate_signature(document_request, request=None, signer=None):
     existing = getattr(document_request, "certificate_signature", None)
 
     if existing:
         return existing, False
 
     verification_code = generate_verification_code()
-    signer = get_final_approver(document_request)
+    signer = signer or get_final_approver(document_request)
 
     signed_by_name = ""
     signed_by_role = ""

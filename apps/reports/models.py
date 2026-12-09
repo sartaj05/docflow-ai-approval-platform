@@ -230,3 +230,55 @@ class ApprovalCertificateSignature(models.Model):
                 "invalidation_reason",
             ]
         )
+
+
+class ElectronicSignatureStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending signer"
+    SIGNED = "SIGNED", "Signed"
+    DECLINED = "DECLINED", "Declined"
+    EXPIRED = "EXPIRED", "Expired"
+
+
+class ElectronicSignatureRequest(models.Model):
+    document_request = models.OneToOneField(
+        "approvals.DocumentRequest",
+        on_delete=models.CASCADE,
+        related_name="electronic_signature_request",
+    )
+    signer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="electronic_signature_requests",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_electronic_signature_requests",
+        null=True,
+        blank=True,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=ElectronicSignatureStatus.choices,
+        default=ElectronicSignatureStatus.PENDING,
+        db_index=True,
+    )
+    consent_text = models.TextField(blank=True)
+    decline_reason = models.TextField(blank=True)
+    signature_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    signed_at = models.DateTimeField(blank=True, null=True)
+    expires_at = models.DateTimeField(blank=True, null=True)
+    ip_address = models.GenericIPAddressField(blank=True, null=True)
+    user_agent = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+        indexes = [
+            models.Index(fields=["signer", "status"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.document_request.request_number} - {self.get_status_display()}"

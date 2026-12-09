@@ -37,6 +37,7 @@ from apps.api.search_suggestions_view import RequestSearchSuggestionsView
 from apps.api.saved_filter_views import SavedSearchFilterDetailView, SavedSearchFilterView
 from apps.api.ai_review_views import AIReviewDecisionView, AIReviewQueueView
 from apps.api.identity_views import IdentityProviderConfigView, SCIMTokenView
+from apps.api.signature_views import SignatureActionView, SignatureWorkflowView
 from apps.api.user_admin_views import (
     UserAdminDetailView,
     UserAdminListView,
@@ -84,6 +85,12 @@ urlpatterns = [
     path("requests/<int:pk>/watch/preferences/", RequestWatchPreferencesAPIView.as_view(), name="request-watch-preferences-api"),
     path("requests/<int:pk>/certificate/", RequestCertificateMetadataAPIView.as_view(), name="request-certificate-metadata"),
     path("requests/<int:pk>/certificate.pdf/", RequestCertificateDownloadAPIView.as_view(), name="request-certificate-download"),
+    path("requests/<int:pk>/signature/", SignatureWorkflowView.as_view(), name="request-signature"),
+    path(
+        "requests/<int:pk>/signature/<str:action>/",
+        SignatureActionView.as_view(),
+        name="request-signature-action",
+    ),
     path("webhooks/", WebhookEndpointListView.as_view(), name="webhook-list"),
     path("webhooks/<int:pk>/", WebhookEndpointDetailView.as_view(), name="webhook-detail"),
     path("webhooks/deliveries/", WebhookDeliveryListView.as_view(), name="webhook-deliveries"),
