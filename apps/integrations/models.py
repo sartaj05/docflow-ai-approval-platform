@@ -114,3 +114,67 @@ class WebhookDelivery(models.Model):
 
     def __str__(self):
         return f"{self.event_type} - {self.status} - {self.event_id}"
+
+
+class CloudStorageProvider(models.TextChoices):
+    GOOGLE_DRIVE = "GOOGLE_DRIVE", "Google Drive"
+    ONEDRIVE = "ONEDRIVE", "OneDrive"
+    SHAREPOINT = "SHAREPOINT", "SharePoint"
+
+
+class CloudStorageConnection(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE,
+        related_name="cloud_storage_connections",
+    )
+    name = models.CharField(max_length=150)
+    provider = models.CharField(max_length=20, choices=CloudStorageProvider.choices)
+    access_token = models.CharField(max_length=4096)
+    refresh_token = models.CharField(max_length=4096, blank=True, default="")
+    root_folder_id = models.CharField(max_length=255, blank=True, default="")
+    site_id = models.CharField(max_length=255, blank=True, default="")
+    drive_id = models.CharField(max_length=255, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(max_length=20, blank=True)
+    last_sync_error = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="created_cloud_storage_connections", null=True, blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["organization", "name"], name="integrations_cloud_org_name_uniq")]
+        indexes = [models.Index(fields=["organization", "provider", "is_active"])]
+
+    def save(self, *args, **kwargs):
+        self.access_token = encrypt_secret(self.access_token)
+        self.refresh_token = encrypt_secret(self.refresh_token)
+        super().save(*args, **kwargs)
+
+    def get_access_token(self):
+        return decrypt_secret(self.access_token)
+
+
+class CloudStorageSyncItem(models.Model):
+    connection = models.ForeignKey(
+        CloudStorageConnection, on_delete=models.CASCADE, related_name="items",
+    )
+    external_id = models.CharField(max_length=500)
+    name = models.CharField(max_length=255)
+    mime_type = models.CharField(max_length=255, blank=True)
+    remote_url = models.URLField(max_length=1000, blank=True)
+    checksum = models.CharField(max_length=255, blank=True)
+    size = models.PositiveBigIntegerField(null=True, blank=True)
+    modified_at = models.DateTimeField(null=True, blank=True)
+    is_available = models.BooleanField(default=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["connection", "external_id"], name="integrations_cloud_item_uniq")]
+        indexes = [models.Index(fields=["connection", "is_available"])]

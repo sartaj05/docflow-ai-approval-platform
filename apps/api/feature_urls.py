@@ -54,6 +54,7 @@ from apps.api.workflow_builder_views import (
     WorkflowBuilderView,
     WorkflowPreviewView,
 )
+from apps.api.cloud_storage_views import CloudStorageConnectionView, CloudStorageSyncView
 
 
 urlpatterns = [
@@ -81,6 +82,8 @@ urlpatterns = [
     path("workflows/manage/", WorkflowBuilderView.as_view(), name="workflow-builder"),
     path("workflows/manage/<int:pk>/", WorkflowBuilderDetailView.as_view(), name="workflow-builder-detail"),
     path("workflows/manage/<int:pk>/preview/", WorkflowPreviewView.as_view(), name="workflow-preview"),
+    path("integrations/storage/", CloudStorageConnectionView.as_view(), name="cloud-storage-connections"),
+    path("integrations/storage/<int:pk>/sync/", CloudStorageSyncView.as_view(), name="cloud-storage-sync"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("audit-logs/verify/", AuditChainVerificationView.as_view(), name="audit-verify"),
