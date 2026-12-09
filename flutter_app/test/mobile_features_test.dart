@@ -18,6 +18,18 @@ void main() {
     expect(documents?.openDocuments, true);
   });
 
+  test(
+    'parses request deep links delivered through a universal-link fragment',
+    () {
+      final target = DeepLinkTarget.parse(
+        Uri.parse('https://app.example.com/#/requests/84/documents'),
+      );
+
+      expect(target?.requestId, 84);
+      expect(target?.openDocuments, true);
+    },
+  );
+
   test('merges paginated request and notification pages', () {
     final requestPage = RequestPage.fromJson({
       'count': 2,

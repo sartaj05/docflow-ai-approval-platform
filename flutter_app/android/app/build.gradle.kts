@@ -23,6 +23,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["deepLinkHost"] =
+            (project.findProperty("deepLinkHost") as String?) ?: "app.example.com"
     }
 
     buildTypes {

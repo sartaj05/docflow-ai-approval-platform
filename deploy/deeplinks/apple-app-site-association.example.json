@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_TEAM_ID.com.docflow.docflow_flutter"],
+        "components": [
+          {"/": "/requests/*"}
+        ]
+      }
+    ]
+  }
+}
