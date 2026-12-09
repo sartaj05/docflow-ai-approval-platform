@@ -1,0 +1,127 @@
+import '../../../core/network/api_client.dart';
+import '../data/enterprise_models.dart';
+
+class EnterpriseRepository {
+  const EnterpriseRepository({required this.apiClient, required this.token});
+
+  final ApiClient apiClient;
+  final String token;
+
+  Future<EnterpriseWorkspace> fetchWorkspace() async {
+    final results = await Future.wait<Object?>([
+      _safeUsers(),
+      _safeProviders(),
+      _safeScimTokens(),
+      _safeWebhooks(),
+      _safeTemplates(),
+    ]);
+    return EnterpriseWorkspace(
+      users: (results[0] as List<Map<String, dynamic>>)
+          .map(EnterpriseUser.fromJson)
+          .toList(growable: false),
+      providers: (results[1] as List<Map<String, dynamic>>)
+          .map(IdentityProviderConfig.fromJson)
+          .toList(growable: false),
+      scimTokens: (results[2] as List<Map<String, dynamic>>)
+          .map(ScimTokenSummary.fromJson)
+          .toList(growable: false),
+      webhooks: (results[3] as List<Map<String, dynamic>>)
+          .map(EnterpriseWebhook.fromJson)
+          .toList(growable: false),
+      templates: (results[4] as List<Map<String, dynamic>>)
+          .map(RequestTemplateSummary.fromJson)
+          .toList(growable: false),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _safeUsers() async {
+    try {
+      return await apiClient.fetchDelegationCandidates(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _safeProviders() async {
+    try {
+      return await apiClient.fetchIdentityProviders(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _safeScimTokens() async {
+    try {
+      return await apiClient.fetchScimTokens(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _safeWebhooks() async {
+    try {
+      return await apiClient.fetchWebhookEndpoints(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _safeTemplates() async {
+    try {
+      return await apiClient.fetchRequestTemplates(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> createProvider({
+    required String name,
+    required String issuerUrl,
+    required String clientId,
+    required String clientSecret,
+  }) {
+    return apiClient.createIdentityProvider(
+      token: token,
+      payload: {
+        'name': name.trim(),
+        'issuer_url': issuerUrl.trim(),
+        'client_id': clientId.trim(),
+        'client_secret': clientSecret,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> issueScimToken(String name) {
+    return apiClient.createScimToken(token: token, name: name.trim());
+  }
+
+  Future<void> revokeScimToken(int tokenId) {
+    return apiClient.revokeScimToken(token: token, tokenId: tokenId);
+  }
+
+  Future<Map<String, dynamic>> createWebhook({
+    required String name,
+    required String url,
+    required String secret,
+    required List<String> events,
+  }) {
+    return apiClient.createWebhookEndpoint(
+      token: token,
+      payload: {
+        'name': name.trim(),
+        'url': url.trim(),
+        'secret': secret,
+        'events': events,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> useTemplate(int templateId) {
+    return apiClient.useRequestTemplate(token: token, templateId: templateId);
+  }
+}

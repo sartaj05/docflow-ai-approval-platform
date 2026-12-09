@@ -1,0 +1,192 @@
+class EnterpriseUser {
+  const EnterpriseUser({
+    required this.id,
+    required this.username,
+    required this.name,
+    required this.role,
+    required this.department,
+  });
+
+  final int id;
+  final String username;
+  final String name;
+  final String role;
+  final String? department;
+
+  factory EnterpriseUser.fromJson(Map<String, dynamic> json) {
+    return EnterpriseUser(
+      id: _asInt(json['id']),
+      username: _asString(json['username']),
+      name: _asString(json['name']),
+      role: _asString(json['role']),
+      department: _asNullableString(json['department']),
+    );
+  }
+}
+
+class IdentityProviderConfig {
+  const IdentityProviderConfig({
+    required this.id,
+    required this.name,
+    required this.issuerUrl,
+    required this.clientId,
+    required this.scopes,
+    required this.defaultRole,
+    required this.autoProvisionUsers,
+  });
+
+  final int id;
+  final String name;
+  final String issuerUrl;
+  final String clientId;
+  final String scopes;
+  final String defaultRole;
+  final bool autoProvisionUsers;
+
+  factory IdentityProviderConfig.fromJson(Map<String, dynamic> json) {
+    return IdentityProviderConfig(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      issuerUrl: _asString(json['issuer_url']),
+      clientId: _asString(json['client_id']),
+      scopes: _asString(json['scopes']),
+      defaultRole: _asString(json['default_role']),
+      autoProvisionUsers: json['auto_provision_users'] == true,
+    );
+  }
+}
+
+class ScimTokenSummary {
+  const ScimTokenSummary({
+    required this.id,
+    required this.name,
+    required this.tokenPrefix,
+    required this.isActive,
+    required this.lastUsedAt,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String name;
+  final String tokenPrefix;
+  final bool isActive;
+  final DateTime? lastUsedAt;
+  final DateTime? createdAt;
+
+  factory ScimTokenSummary.fromJson(Map<String, dynamic> json) {
+    return ScimTokenSummary(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      tokenPrefix: _asString(json['token_prefix']),
+      isActive: json['is_active'] == true,
+      lastUsedAt: _asDate(json['last_used_at']),
+      createdAt: _asDate(json['created_at']),
+    );
+  }
+}
+
+class EnterpriseWebhook {
+  const EnterpriseWebhook({
+    required this.id,
+    required this.name,
+    required this.url,
+    required this.events,
+    required this.isActive,
+    required this.secretConfigured,
+    required this.lastDeliveryAt,
+  });
+
+  final int id;
+  final String name;
+  final String url;
+  final List<String> events;
+  final bool isActive;
+  final bool secretConfigured;
+  final DateTime? lastDeliveryAt;
+
+  factory EnterpriseWebhook.fromJson(Map<String, dynamic> json) {
+    final rawEvents = json['events'];
+    return EnterpriseWebhook(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      url: _asString(json['url']),
+      events: rawEvents is List
+          ? rawEvents.whereType<String>().toList(growable: false)
+          : const <String>[],
+      isActive: json['is_active'] == true,
+      secretConfigured: json['secret_configured'] == true,
+      lastDeliveryAt: _asDate(json['last_delivery_at']),
+    );
+  }
+}
+
+class RequestTemplateSummary {
+  const RequestTemplateSummary({
+    required this.id,
+    required this.name,
+    required this.title,
+    required this.category,
+    required this.priority,
+    required this.description,
+    required this.departmentId,
+    required this.workflowId,
+    required this.isActive,
+  });
+
+  final int id;
+  final String name;
+  final String title;
+  final String category;
+  final String priority;
+  final String description;
+  final int? departmentId;
+  final int? workflowId;
+  final bool isActive;
+
+  factory RequestTemplateSummary.fromJson(Map<String, dynamic> json) {
+    return RequestTemplateSummary(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      title: _asString(json['title']),
+      category: _asString(json['category']),
+      priority: _asString(json['priority']),
+      description: _asString(json['description']),
+      departmentId: _asNullableInt(json['department']),
+      workflowId: _asNullableInt(json['workflow']),
+      isActive: json['is_active'] != false,
+    );
+  }
+}
+
+class EnterpriseWorkspace {
+  const EnterpriseWorkspace({
+    required this.users,
+    required this.providers,
+    required this.scimTokens,
+    required this.webhooks,
+    required this.templates,
+  });
+
+  final List<EnterpriseUser> users;
+  final List<IdentityProviderConfig> providers;
+  final List<ScimTokenSummary> scimTokens;
+  final List<EnterpriseWebhook> webhooks;
+  final List<RequestTemplateSummary> templates;
+}
+
+int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
+
+int? _asNullableInt(Object? value) {
+  if (value == null) return null;
+  return int.tryParse('$value');
+}
+
+String _asString(Object? value) => value is String ? value : '';
+
+String? _asNullableString(Object? value) {
+  return value is String && value.trim().isNotEmpty ? value : null;
+}
+
+DateTime? _asDate(Object? value) {
+  return value is String ? DateTime.tryParse(value) : null;
+}

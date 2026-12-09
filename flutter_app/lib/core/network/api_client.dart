@@ -302,6 +302,128 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchIdentityProviders(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('identity/providers/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createIdentityProvider({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('identity/providers/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchScimTokens(String token) async {
+    final response = await _client.get(
+      _endpoint('identity/scim-tokens/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createScimToken({
+    required String token,
+    required String name,
+  }) async {
+    final response = await _client.post(
+      _endpoint('identity/scim-tokens/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'name': name}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> revokeScimToken({
+    required String token,
+    required int tokenId,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('identity/scim-tokens/'),
+      headers: {..._jsonTokenHeaders(token)},
+      body: jsonEncode({'id': tokenId}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchWebhookEndpoints(String token) async {
+    final response = await _client.get(
+      _endpoint('webhooks/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createWebhookEndpoint({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('webhooks/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateWebhookEndpoint({
+    required String token,
+    required int endpointId,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('webhooks/$endpointId/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> deleteWebhookEndpoint({
+    required String token,
+    required int endpointId,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('webhooks/$endpointId/'),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchRequestTemplates(String token) async {
+    final response = await _client.get(
+      _endpoint('templates/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> useRequestTemplate({
+    required String token,
+    required int templateId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('templates/$templateId/use/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchDelegations(String token) async {
     final response = await _client.get(
       _endpoint('delegations/'),

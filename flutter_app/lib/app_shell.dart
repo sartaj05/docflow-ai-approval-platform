@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'features/auth/data/auth_repository.dart';
 import 'features/admin/data/admin_repository.dart';
 import 'features/admin/presentation/admin_page.dart';
 import 'features/approvals/data/approvals_repository.dart';
@@ -7,6 +8,8 @@ import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/documents/data/documents_repository.dart';
 import 'features/documents/presentation/documents_page.dart';
+import 'features/enterprise/data/enterprise_repository.dart';
+import 'features/enterprise/presentation/enterprise_page.dart';
 import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
 import 'features/reports/data/reports_repository.dart';
@@ -29,6 +32,8 @@ class AppShell extends StatefulWidget {
     this.notificationsRepository,
     this.reportsRepository,
     this.adminRepository,
+    this.enterpriseRepository,
+    this.currentUserProfile,
     this.searchRepository,
   });
 
@@ -41,6 +46,8 @@ class AppShell extends StatefulWidget {
   final NotificationsRepository? notificationsRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
+  final EnterpriseRepository? enterpriseRepository;
+  final UserProfile? currentUserProfile;
   final SearchRepository? searchRepository;
 
   @override
@@ -126,6 +133,18 @@ class _AppShellState extends State<AppShell> {
             'Workspace options, policies, delegations, and profile settings.',
         backendPath: 'GET /workflows/, /departments/, /policies/',
         icon: Icons.settings_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Enterprise',
+      icon: Icons.business_center_outlined,
+      selectedIcon: Icons.business_center,
+      page: PlaceholderPage(
+        title: 'Enterprise',
+        description:
+            'Users, SSO, SCIM, webhooks, and reusable request templates.',
+        backendPath: 'GET/POST /identity/, /webhooks/, /templates/',
+        icon: Icons.business_center_outlined,
       ),
     ),
     const _Destination(
@@ -342,6 +361,22 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.settings_outlined,
         selectedIcon: Icons.settings,
         page: AdminPage(repository: adminRepository),
+      );
+    }
+    final enterpriseRepository = widget.enterpriseRepository;
+    final currentUserProfile = widget.currentUserProfile;
+    if (enterpriseRepository != null && currentUserProfile != null) {
+      final enterpriseIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Enterprise',
+      );
+      destinations[enterpriseIndex] = _Destination(
+        label: 'Enterprise',
+        icon: Icons.business_center_outlined,
+        selectedIcon: Icons.business_center,
+        page: EnterprisePage(
+          repository: enterpriseRepository,
+          profile: currentUserProfile,
+        ),
       );
     }
     final searchRepository = widget.searchRepository;
