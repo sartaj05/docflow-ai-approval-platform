@@ -4,6 +4,10 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 
 from apps.operations.metrics import metrics_payload
+from apps.dashboard.services.system_health_service import (
+    STATUS_DOWN,
+    get_system_health_summary,
+)
 
 
 @require_GET
@@ -39,3 +43,27 @@ def readiness_view(request):
 def metrics_view(request):
     payload, content_type = metrics_payload()
     return HttpResponse(payload, content_type=content_type)
+
+
+@require_GET
+def deep_health_view(request):
+    summary = get_system_health_summary()
+    checks = []
+    for item in summary["checks"]:
+        checks.append({
+            "name": item.name,
+            "status": item.status,
+            "message": item.message,
+            "details": item.details,
+            "checked_at": item.checked_at.isoformat(),
+            "response_time_ms": item.response_time_ms,
+        })
+    return JsonResponse(
+        {
+            "status": summary["overall_status"],
+            "message": summary["overall_message"],
+            "checks": checks,
+            "checked_at": summary["checked_at"].isoformat(),
+        },
+        status=503 if summary["overall_status"] == STATUS_DOWN else 200,
+    )

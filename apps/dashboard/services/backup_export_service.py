@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 import shutil
 import subprocess
@@ -369,6 +370,63 @@ def list_recent_backup_files(limit=30):
     files.sort(key=lambda item: item["created_at"], reverse=True)
 
     return files[:limit]
+
+
+def verify_backup_file(file_path):
+    """Verify a backup artifact without mutating it."""
+
+    file_path = Path(file_path).resolve()
+    backup_root = get_backup_root().resolve()
+    try:
+        file_path.relative_to(backup_root)
+    except ValueError as exc:
+        raise ValueError("Backup verification is limited to the backup directory.") from exc
+    if not file_path.is_file():
+        raise FileNotFoundError("Backup file not found.")
+
+    suffix = file_path.suffix.lower()
+    summary = {
+        "name": file_path.name,
+        "size_bytes": file_path.stat().st_size,
+        "valid": False,
+        "type": suffix.lstrip(".") or "unknown",
+    }
+    if suffix == ".zip":
+        with zipfile.ZipFile(file_path) as archive:
+            broken_member = archive.testzip()
+            summary["member_count"] = len(archive.infolist())
+            summary["valid"] = broken_member is None and bool(archive.infolist())
+            if broken_member:
+                summary["error"] = f"Corrupt ZIP member: {broken_member}"
+    elif suffix == ".json":
+        with file_path.open("r", encoding="utf-8") as input_file:
+            payload = json.load(input_file)
+        summary["object_count"] = len(payload) if isinstance(payload, list) else 0
+        summary["valid"] = isinstance(payload, list)
+    elif suffix == ".sql":
+        with file_path.open("r", encoding="utf-8", errors="ignore") as input_file:
+            header = input_file.read(5000)
+        summary["valid"] = bool(
+            file_path.stat().st_size
+            and (
+                "PostgreSQL database dump" in header
+                or "CREATE TABLE" in header
+                or "COPY " in header
+            )
+        )
+    else:
+        summary["valid"] = file_path.stat().st_size > 0
+    return summary
+
+
+def verify_recent_backups(limit=20):
+    results = []
+    for item in list_recent_backup_files(limit=limit):
+        try:
+            results.append(verify_backup_file(item["path"]))
+        except Exception as exc:
+            results.append({"name": item["name"], "valid": False, "error": str(exc)})
+    return results
 
 
 def delete_old_backups(days=15):
