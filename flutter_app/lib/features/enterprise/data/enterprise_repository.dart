@@ -13,6 +13,7 @@ class EnterpriseRepository {
       _safeProviders(),
       _safeScimTokens(),
       _safeWebhooks(),
+      _safeWebhookDeliveries(),
       _safeTemplates(),
     ]);
     return EnterpriseWorkspace(
@@ -28,10 +29,22 @@ class EnterpriseRepository {
       webhooks: (results[3] as List<Map<String, dynamic>>)
           .map(EnterpriseWebhook.fromJson)
           .toList(growable: false),
-      templates: (results[4] as List<Map<String, dynamic>>)
+      deliveries: (results[4] as List<Map<String, dynamic>>)
+          .map(WebhookDeliverySummary.fromJson)
+          .toList(growable: false),
+      templates: (results[5] as List<Map<String, dynamic>>)
           .map(RequestTemplateSummary.fromJson)
           .toList(growable: false),
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _safeWebhookDeliveries() async {
+    try {
+      return await apiClient.fetchWebhookDeliveries(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
   }
 
   Future<List<Map<String, dynamic>>> _safeUsers() async {
@@ -153,6 +166,13 @@ class EnterpriseRepository {
         'secret': secret,
         'events': events,
       },
+    );
+  }
+
+  Future<Map<String, dynamic>> replayWebhookDelivery(int deliveryId) {
+    return apiClient.replayWebhookDelivery(
+      token: token,
+      deliveryId: deliveryId,
     );
   }
 

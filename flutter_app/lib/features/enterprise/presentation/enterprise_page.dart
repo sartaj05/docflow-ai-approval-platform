@@ -66,6 +66,7 @@ class _EnterprisePageState extends State<EnterprisePage> {
                     onIssueScim: _issueScim,
                     onRevokeScim: _revokeScim,
                     onAddWebhook: _addWebhook,
+                    onReplayWebhookDelivery: _replayWebhookDelivery,
                     onUseTemplate: _useTemplate,
                   );
                 },
@@ -264,6 +265,16 @@ class _EnterprisePageState extends State<EnterprisePage> {
     }
   }
 
+  Future<void> _replayWebhookDelivery(WebhookDeliverySummary delivery) async {
+    try {
+      await widget.repository.replayWebhookDelivery(delivery.id);
+      _reload();
+      _showMessage('Webhook delivery replay queued.');
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
+  }
+
   Future<void> _useTemplate(RequestTemplateSummary template) async {
     try {
       await widget.repository.useTemplate(template.id);
@@ -397,6 +408,7 @@ class _EnterpriseContent extends StatelessWidget {
     required this.onIssueScim,
     required this.onRevokeScim,
     required this.onAddWebhook,
+    required this.onReplayWebhookDelivery,
     required this.onUseTemplate,
   });
 
@@ -409,6 +421,7 @@ class _EnterpriseContent extends StatelessWidget {
   final VoidCallback onIssueScim;
   final ValueChanged<ScimTokenSummary> onRevokeScim;
   final VoidCallback onAddWebhook;
+  final ValueChanged<WebhookDeliverySummary> onReplayWebhookDelivery;
   final ValueChanged<RequestTemplateSummary> onUseTemplate;
 
   @override
@@ -600,6 +613,40 @@ class _EnterpriseContent extends StatelessWidget {
                           onPressed: () => onUseTemplate(template),
                           child: const Text('Use'),
                         ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 14),
+        _EnterpriseSection(
+          title: 'Webhook delivery dashboard',
+          icon: Icons.monitor_heart_outlined,
+          child: workspace.deliveries.isEmpty
+              ? const Text('No webhook deliveries recorded.')
+              : Column(
+                  children: [
+                    for (final delivery in workspace.deliveries)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          delivery.status == 'SENT'
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline,
+                        ),
+                        title: Text(
+                          '${delivery.eventType} • ${delivery.endpoint ?? 'Deleted endpoint'}',
+                        ),
+                        subtitle: Text(
+                          '${delivery.status} • ${delivery.attemptCount} attempt(s)',
+                        ),
+                        trailing: delivery.status == 'SENT'
+                            ? null
+                            : IconButton(
+                                tooltip: 'Replay delivery',
+                                onPressed: () =>
+                                    onReplayWebhookDelivery(delivery),
+                                icon: const Icon(Icons.replay),
+                              ),
                       ),
                   ],
                 ),

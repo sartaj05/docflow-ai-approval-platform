@@ -126,6 +126,47 @@ class EnterpriseWebhook {
   }
 }
 
+class WebhookDeliverySummary {
+  const WebhookDeliverySummary({
+    required this.id,
+    required this.eventId,
+    required this.eventType,
+    required this.endpoint,
+    required this.status,
+    required this.attemptCount,
+    required this.responseStatus,
+    required this.errorMessage,
+    required this.createdAt,
+    required this.deliveredAt,
+  });
+
+  final int id;
+  final String eventId;
+  final String eventType;
+  final String? endpoint;
+  final String status;
+  final int attemptCount;
+  final int? responseStatus;
+  final String errorMessage;
+  final DateTime? createdAt;
+  final DateTime? deliveredAt;
+
+  factory WebhookDeliverySummary.fromJson(Map<String, dynamic> json) {
+    return WebhookDeliverySummary(
+      id: _asInt(json['id']),
+      eventId: _asString(json['event_id']),
+      eventType: _asString(json['event_type']),
+      endpoint: _asNullableString(json['endpoint']),
+      status: _asString(json['status']),
+      attemptCount: _asInt(json['attempt_count']),
+      responseStatus: _asNullableInt(json['response_status']),
+      errorMessage: _asString(json['error_message']),
+      createdAt: _asDate(json['created_at']),
+      deliveredAt: _asDate(json['delivered_at']),
+    );
+  }
+}
+
 class RequestTemplateSummary {
   const RequestTemplateSummary({
     required this.id,
@@ -170,6 +211,7 @@ class EnterpriseWorkspace {
     required this.providers,
     required this.scimTokens,
     required this.webhooks,
+    required this.deliveries,
     required this.templates,
   });
 
@@ -177,6 +219,7 @@ class EnterpriseWorkspace {
   final List<IdentityProviderConfig> providers;
   final List<ScimTokenSummary> scimTokens;
   final List<EnterpriseWebhook> webhooks;
+  final List<WebhookDeliverySummary> deliveries;
   final List<RequestTemplateSummary> templates;
 }
 

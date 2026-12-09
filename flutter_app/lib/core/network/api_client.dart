@@ -511,6 +511,28 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchWebhookDeliveries(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('webhooks/deliveries/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> replayWebhookDelivery({
+    required String token,
+    required int deliveryId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('webhooks/deliveries/$deliveryId/replay/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchRequestTemplates(String token) async {
     final response = await _client.get(
       _endpoint('templates/'),

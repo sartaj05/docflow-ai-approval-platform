@@ -75,6 +75,19 @@ class WebhookDelivery(models.Model):
         null=True,
     )
     event_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    idempotency_key = models.CharField(
+        max_length=255,
+        unique=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+    replayed_from = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        related_name="replays",
+        blank=True,
+        null=True,
+    )
     event_type = models.CharField(max_length=80)
     payload = models.JSONField(default=dict)
     status = models.CharField(

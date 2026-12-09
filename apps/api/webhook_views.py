@@ -1,5 +1,7 @@
 import secrets
+from functools import partial
 
+from django.db import transaction
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -13,6 +15,7 @@ from apps.integrations.models import (
     WebhookEvent,
 )
 from apps.integrations.services.webhook_service import validate_webhook_url
+from apps.integrations.services.webhook_service import _schedule_delivery
 from apps.organizations.models import Organization
 
 
@@ -52,6 +55,26 @@ def endpoint_data(endpoint, secret=None):
     if secret is not None:
         data["secret"] = secret
     return data
+
+
+def delivery_data(item):
+    return {
+        "id": item.pk,
+        "event_id": str(item.event_id),
+        "idempotency_key": item.idempotency_key,
+        "replayed_from": item.replayed_from_id,
+        "event_type": item.event_type,
+        "endpoint": item.endpoint.name if item.endpoint_id else None,
+        "status": item.status,
+        "attempt_count": item.attempt_count,
+        "response_status": item.response_status,
+        "response_body": item.response_body,
+        "error_message": item.error_message,
+        "next_retry_at": item.next_retry_at,
+        "created_at": item.created_at,
+        "delivered_at": item.delivered_at,
+        "updated_at": item.updated_at,
+    }
 
 
 class WebhookAccessMixin:
@@ -157,18 +180,29 @@ class WebhookDeliveryListView(WebhookAccessMixin, APIView):
         deliveries = WebhookDelivery.objects.select_related("endpoint")
         if organization is not None:
             deliveries = deliveries.filter(endpoint__organization=organization)
-        return Response([
-            {
-                "id": item.pk,
-                "event_id": str(item.event_id),
-                "event_type": item.event_type,
-                "endpoint": item.endpoint.name if item.endpoint_id else None,
-                "status": item.status,
-                "attempt_count": item.attempt_count,
-                "response_status": item.response_status,
-                "error_message": item.error_message,
-                "created_at": item.created_at,
-                "delivered_at": item.delivered_at,
-            }
-            for item in deliveries.order_by("-created_at")[:100]
-        ])
+        return Response([delivery_data(item) for item in deliveries.order_by("-created_at")[:100]])
+
+
+class WebhookDeliveryReplayView(WebhookAccessMixin, APIView):
+    @transaction.atomic
+    def post(self, request, pk):
+        organization = self.organization(request)
+        if organization is False:
+            return Response({"detail": "Only organization admins can replay webhook deliveries."}, status=403)
+        deliveries = WebhookDelivery.objects.select_related("endpoint")
+        if organization is not None:
+            deliveries = deliveries.filter(endpoint__organization=organization)
+        delivery = deliveries.filter(pk=pk).first()
+        if not delivery:
+            return Response({"detail": "Webhook delivery not found."}, status=404)
+        if not delivery.endpoint or not delivery.endpoint.is_active:
+            return Response({"detail": "The webhook endpoint is inactive or deleted."}, status=409)
+        replay = WebhookDelivery.objects.create(
+            endpoint=delivery.endpoint,
+            event_type=delivery.event_type,
+            payload=delivery.payload,
+            replayed_from=delivery,
+            idempotency_key=f"replay:{delivery.event_id}:{secrets.token_urlsafe(12)}",
+        )
+        transaction.on_commit(partial(_schedule_delivery, replay.pk))
+        return Response(delivery_data(replay), status=201)

@@ -26,6 +26,7 @@ from apps.api.profile_read_view import CurrentProfileView
 from apps.api.profile_update_view import CurrentProfileUpdateView
 from apps.api.webhook_views import (
     WebhookDeliveryListView,
+    WebhookDeliveryReplayView,
     WebhookEndpointDetailView,
     WebhookEndpointListView,
 )
@@ -86,4 +87,9 @@ urlpatterns = [
     path("webhooks/", WebhookEndpointListView.as_view(), name="webhook-list"),
     path("webhooks/<int:pk>/", WebhookEndpointDetailView.as_view(), name="webhook-detail"),
     path("webhooks/deliveries/", WebhookDeliveryListView.as_view(), name="webhook-deliveries"),
+    path(
+        "webhooks/deliveries/<int:pk>/replay/",
+        WebhookDeliveryReplayView.as_view(),
+        name="webhook-delivery-replay",
+    ),
 ]

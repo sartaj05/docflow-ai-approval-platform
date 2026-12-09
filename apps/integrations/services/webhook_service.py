@@ -120,18 +120,31 @@ def queue_webhook_event(document_request, event_type, actor=None, approval_step=
         actor=actor,
         approval_step=approval_step,
     )
-    created = []
+    queued = []
     for endpoint in endpoints:
         if not endpoint.subscribes_to(event_type):
             continue
-        delivery = WebhookDelivery.objects.create(
-            endpoint=endpoint,
-            event_type=event_type,
-            payload=payload,
+        idempotency_key = ":".join(
+            [
+                "event",
+                str(endpoint.pk),
+                str(document_request.pk),
+                str(event_type),
+                str(approval_step.pk if approval_step else ""),
+            ]
         )
-        transaction.on_commit(partial(_schedule_delivery, delivery.pk))
-        created.append(delivery)
-    return created
+        delivery, was_created = WebhookDelivery.objects.get_or_create(
+            idempotency_key=idempotency_key,
+            defaults={
+                "endpoint": endpoint,
+                "event_type": event_type,
+                "payload": payload,
+            },
+        )
+        if was_created:
+            transaction.on_commit(partial(_schedule_delivery, delivery.pk))
+        queued.append(delivery)
+    return queued
 
 
 def serialize_webhook_payload(payload):

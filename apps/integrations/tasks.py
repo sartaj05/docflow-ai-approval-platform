@@ -60,6 +60,7 @@ def deliver_webhook_task(self, delivery_id):
                 "User-Agent": "DocFlow-AI-Webhooks/1.0",
                 "X-DocFlow-Event": delivery.event_type,
                 "X-DocFlow-Delivery": str(delivery.event_id),
+                "X-DocFlow-Idempotency-Key": delivery.idempotency_key,
                 "X-DocFlow-Signature": f"sha256={signature}",
             },
             timeout=10,
