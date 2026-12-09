@@ -5,6 +5,7 @@ from apps.api.document_views import (
     BulkAttachmentUploadView,
     RequestAttachmentListView,
 )
+from apps.api.duplicate_views import AttachmentDuplicateView
 
 
 urlpatterns = [
@@ -22,5 +23,10 @@ urlpatterns = [
         "attachments/<int:attachment_pk>/download/",
         AttachmentDownloadView.as_view(),
         name="attachment-download",
+    ),
+    path(
+        "attachments/<int:attachment_pk>/duplicates/",
+        AttachmentDuplicateView.as_view(),
+        name="attachment-duplicates",
     ),
 ]

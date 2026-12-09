@@ -380,6 +380,44 @@ class DocumentPrivacyScan(models.Model):
 
     def __str__(self):
         return f"Privacy scan for {self.attachment.original_filename}"
+
+
+class DocumentDuplicateMatch(models.Model):
+    class MatchType(models.TextChoices):
+        EXACT = "EXACT", "Exact content"
+        NEAR = "NEAR", "Near duplicate"
+
+    attachment = models.ForeignKey(
+        DocumentAttachment,
+        on_delete=models.CASCADE,
+        related_name="duplicate_matches",
+    )
+    matched_attachment = models.ForeignKey(
+        DocumentAttachment,
+        on_delete=models.CASCADE,
+        related_name="matched_by_duplicates",
+    )
+    match_type = models.CharField(max_length=10, choices=MatchType.choices)
+    similarity = models.FloatField(default=0)
+    is_confirmed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-similarity", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["attachment", "matched_attachment"],
+                name="unique_document_duplicate_match",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["attachment", "similarity"]),
+            models.Index(fields=["matched_attachment", "similarity"]),
+        ]
+
+    def __str__(self):
+        return f"{self.attachment.original_filename} ~ {self.matched_attachment.original_filename}"
     @property
     def current_version_number(self):
         latest_version = self.versions.order_by("-version_number").first()

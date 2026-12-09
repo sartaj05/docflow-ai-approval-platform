@@ -20,6 +20,7 @@ from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
 from apps.documents.services.translation import translate_document_text
 from apps.documents.services.metadata_extractor import extract_document_metadata
+from apps.documents.services.duplicate_detector import detect_duplicates
 from apps.documents.services.storage import local_file_path
 from apps.approvals.models import RequestStatus
 from apps.organizations.models import LegalHold
@@ -155,6 +156,7 @@ def process_document_attachment_task(self, attachment_id):
             attachment=attachment,
             defaults=metadata,
         )
+        detect_duplicates(attachment)
 
         if not attachment.extracted_text:
             raise DocumentProcessingError(
