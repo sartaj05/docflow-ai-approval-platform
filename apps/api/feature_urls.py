@@ -60,6 +60,7 @@ from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDe
 from apps.api.organization_views import OrganizationMembershipView
 from apps.api.ai_governance_views import AIEvaluationRunView, AIModelConfigView, AIPromptTemplateView
 from apps.api.signature_provider_views import SignatureProviderConfigView, SignatureProviderEnvelopeView
+from apps.api.billing_views import BillingPlanView, BillingSubscriptionView, BillingUsageView
 
 
 urlpatterns = [
@@ -69,6 +70,9 @@ urlpatterns = [
     path("ai-governance/evaluations/", AIEvaluationRunView.as_view(), name="ai-governance-evaluations"),
     path("signatures/providers/", SignatureProviderConfigView.as_view(), name="signature-provider-configs"),
     path("requests/<int:pk>/signature/provider/", SignatureProviderEnvelopeView.as_view(), name="signature-provider-envelope"),
+    path("billing/plans/", BillingPlanView.as_view(), name="billing-plans"),
+    path("billing/subscription/", BillingSubscriptionView.as_view(), name="billing-subscription"),
+    path("billing/usage/", BillingUsageView.as_view(), name="billing-usage"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

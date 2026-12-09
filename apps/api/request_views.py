@@ -46,6 +46,7 @@ from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.integrations.models import WebhookEvent
 from apps.integrations.services.webhook_service import queue_webhook_event
+from apps.organizations.services.billing import check_quota, record_usage
 
 
 class RequestListView(APIView):
@@ -107,6 +108,15 @@ class RequestListView(APIView):
             return replay
 
         organization = get_request_organization(request)
+        quota = check_quota(organization, "approval_requests")
+        if not quota["allowed"]:
+            return Response(
+                {
+                    "detail": "The organization approval-request quota has been reached.",
+                    "quota": quota,
+                },
+                status=429,
+            )
         serializer = RequestWriteSerializer(
             data=request.data,
             context={"request": request},
@@ -116,6 +126,11 @@ class RequestListView(APIView):
             organization=organization,
             created_by=request.user,
             status=RequestStatus.DRAFT,
+        )
+        record_usage(
+            organization,
+            "approval_requests",
+            metadata={"request_id": document_request.pk},
         )
 
         policy_result = apply_policy_to_request(document_request)

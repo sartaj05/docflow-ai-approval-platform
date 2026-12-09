@@ -248,3 +248,70 @@ class DataSubjectExport(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["organization", "status", "created_at"])]
+
+
+class SubscriptionPlan(models.Model):
+    code = models.CharField(max_length=60, unique=True)
+    name = models.CharField(max_length=120)
+    monthly_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    quotas = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["monthly_price", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class OrganizationSubscription(models.Model):
+    class Status(models.TextChoices):
+        TRIALING = "TRIALING", "Trialing"
+        ACTIVE = "ACTIVE", "Active"
+        PAST_DUE = "PAST_DUE", "Past due"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    organization = models.OneToOneField(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="billing_subscription",
+    )
+    plan = models.ForeignKey(
+        SubscriptionPlan,
+        on_delete=models.PROTECT,
+        related_name="subscriptions",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.TRIALING)
+    started_at = models.DateTimeField(auto_now_add=True)
+    renewal_at = models.DateTimeField(null=True, blank=True)
+    external_customer_id = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "renewal_at"])]
+
+
+class UsageLedger(models.Model):
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="usage_ledger",
+    )
+    metric = models.CharField(max_length=80)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    quantity = models.PositiveBigIntegerField(default=0)
+    metadata = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "metric", "period_start"],
+                name="unique_organization_usage_period",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "metric", "period_start"]),
+        ]
