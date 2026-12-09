@@ -7,6 +7,7 @@ from apps.accounts.models import User, UserRole
 from apps.accounts.services.access_control import is_delegated_admin
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
 from apps.approvals.models import ApprovalBusinessCalendar, ApprovalWorkflow, ApprovalWorkflowStep
+from apps.approvals.services.workflow_preview import preview_workflow
 from apps.api.identity_views import is_org_admin
 
 
@@ -185,3 +186,19 @@ class WorkflowBuilderDetailView(APIView):
         workflow.is_active = False
         workflow.save(update_fields=["is_active", "updated_at"])
         return Response(status=204)
+
+
+class WorkflowPreviewView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def post(self, request, pk):
+        organization = get_user_organization(request.user)
+        workflow = ApprovalWorkflow.objects.filter(
+            pk=pk, organization=organization, is_active=True,
+        ).first()
+        if not workflow:
+            return Response({"detail": "Workflow not found."}, status=404)
+        if not _manager_allowed(request.user, organization):
+            return Response({"detail": "Workflow simulation is not allowed."}, status=403)
+        values = request.data if isinstance(request.data, dict) else {}
+        return Response(preview_workflow(workflow, values))

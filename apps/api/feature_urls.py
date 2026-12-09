@@ -49,7 +49,11 @@ from apps.api.permission_views import (
     ResourceGrantRevokeView,
     ResourceGrantView,
 )
-from apps.api.workflow_builder_views import WorkflowBuilderDetailView, WorkflowBuilderView
+from apps.api.workflow_builder_views import (
+    WorkflowBuilderDetailView,
+    WorkflowBuilderView,
+    WorkflowPreviewView,
+)
 
 
 urlpatterns = [
@@ -76,6 +80,7 @@ urlpatterns = [
     path("permissions/delegated-admins/<int:pk>/revoke/", DelegatedAdminGrantRevokeView.as_view(), name="delegated-admin-revoke"),
     path("workflows/manage/", WorkflowBuilderView.as_view(), name="workflow-builder"),
     path("workflows/manage/<int:pk>/", WorkflowBuilderDetailView.as_view(), name="workflow-builder-detail"),
+    path("workflows/manage/<int:pk>/preview/", WorkflowPreviewView.as_view(), name="workflow-preview"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("audit-logs/verify/", AuditChainVerificationView.as_view(), name="audit-verify"),
