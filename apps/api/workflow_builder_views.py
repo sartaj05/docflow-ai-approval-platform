@@ -1,0 +1,187 @@
+from django.db import transaction
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import User, UserRole
+from apps.accounts.services.access_control import is_delegated_admin
+from apps.api.permissions import HasActiveWorkspace, get_user_organization
+from apps.approvals.models import ApprovalBusinessCalendar, ApprovalWorkflow, ApprovalWorkflowStep
+from apps.api.identity_views import is_org_admin
+
+
+WORKFLOW_ROLES = {
+    "ORG_ADMIN", "DEPARTMENT_HEAD", "STAFF", "APPROVER", "AUDITOR",
+}
+
+
+def _workflow_data(workflow):
+    return {
+        "id": workflow.pk,
+        "name": workflow.name,
+        "category": workflow.category,
+        "description": workflow.description,
+        "business_calendar_id": workflow.business_calendar_id,
+        "version": workflow.version,
+        "is_active": workflow.is_active,
+        "steps": [
+            {
+                "id": step.pk,
+                "step_order": step.step_order,
+                "parallel_group": step.parallel_group,
+                "role_required": step.role_required,
+                "approver_user_id": step.approver_user_id,
+                "fallback_approver_id": step.fallback_approver_id,
+                "department_based": step.department_based,
+                "sla_hours": step.sla_hours,
+                "reminder_before_hours": step.reminder_before_hours,
+                "is_final_step": step.is_final_step,
+                "condition_rules": step.condition_rules,
+            }
+            for step in workflow.steps.select_related("approver_user", "fallback_approver").all()
+        ],
+    }
+
+
+def _manager_allowed(user, organization):
+    return bool(
+        organization
+        and (is_org_admin(user) or is_delegated_admin(user, organization, "workflows.manage"))
+    )
+
+
+def _parse_steps(payload, organization):
+    steps = payload.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("At least one workflow step is required.")
+    orders = [int(item.get("step_order", 0)) for item in steps]
+    if any(order < 1 for order in orders) or len(set(orders)) != len(orders):
+        raise ValueError("step_order values must be positive and unique.")
+    users = {
+        user.pk: user
+        for user in User.objects.filter(
+            pk__in={item.get("approver_user_id") for item in steps} | {item.get("fallback_approver_id") for item in steps},
+            profile__organization=organization,
+            is_active=True,
+        )
+    }
+    parsed = []
+    for item in sorted(steps, key=lambda value: int(value.get("step_order", 0))):
+        role = str(item.get("role_required", "APPROVER")).upper()
+        if role not in WORKFLOW_ROLES:
+            raise ValueError("role_required is not supported.")
+        approver_id = item.get("approver_user_id")
+        fallback_id = item.get("fallback_approver_id")
+        if approver_id and int(approver_id) not in users:
+            raise ValueError("approver_user_id must belong to the organization.")
+        if fallback_id and int(fallback_id) not in users:
+            raise ValueError("fallback_approver_id must belong to the organization.")
+        rules = item.get("condition_rules", {})
+        if not isinstance(rules, dict):
+            raise ValueError("condition_rules must be a JSON object.")
+        parsed.append({
+            "step_order": int(item["step_order"]),
+            "parallel_group": max(0, int(item.get("parallel_group", 0))),
+            "role_required": role,
+            "approver_user_id": int(approver_id) if approver_id else None,
+            "fallback_approver_id": int(fallback_id) if fallback_id else None,
+            "department_based": bool(item.get("department_based", False)),
+            "sla_hours": max(1, int(item.get("sla_hours", 24))),
+            "reminder_before_hours": max(0, int(item.get("reminder_before_hours", 4))),
+            "is_final_step": bool(item.get("is_final_step", False)),
+            "condition_rules": rules,
+        })
+    return parsed
+
+
+def _workflow_values(request, organization):
+    name = str(request.data.get("name", "")).strip()
+    if not name:
+        raise ValueError("name is required.")
+    calendar_id = request.data.get("business_calendar_id")
+    calendar = None
+    if calendar_id:
+        calendar = ApprovalBusinessCalendar.objects.filter(
+            pk=calendar_id, organization=organization, is_active=True,
+        ).first()
+        if not calendar:
+            raise ValueError("business_calendar_id must belong to the organization.")
+    return {
+        "name": name,
+        "category": str(request.data.get("category", "GENERAL")).upper(),
+        "description": str(request.data.get("description", "")),
+        "business_calendar": calendar,
+    }
+
+
+class WorkflowBuilderView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        organization = get_user_organization(request.user)
+        if not _manager_allowed(request.user, organization):
+            return Response({"detail": "Workflow administration is not allowed."}, status=403)
+        workflows = ApprovalWorkflow.objects.filter(organization=organization).prefetch_related("steps")
+        return Response([_workflow_data(workflow) for workflow in workflows])
+
+    @transaction.atomic
+    def post(self, request):
+        organization = get_user_organization(request.user)
+        if not _manager_allowed(request.user, organization):
+            return Response({"detail": "Workflow administration is not allowed."}, status=403)
+        try:
+            values = _workflow_values(request, organization)
+            steps = _parse_steps(request.data, organization)
+        except (TypeError, ValueError) as error:
+            return Response({"detail": str(error)}, status=400)
+        workflow = ApprovalWorkflow.objects.create(
+            organization=organization, created_by=request.user, **values,
+        )
+        ApprovalWorkflowStep.objects.bulk_create([
+            ApprovalWorkflowStep(workflow=workflow, **step) for step in steps
+        ])
+        return Response(_workflow_data(workflow), status=201)
+
+
+class WorkflowBuilderDetailView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def _get(self, request, pk):
+        organization = get_user_organization(request.user)
+        workflow = ApprovalWorkflow.objects.filter(
+            pk=pk, organization=organization,
+        ).prefetch_related("steps").first()
+        if not workflow:
+            return None, organization, Response({"detail": "Workflow not found."}, status=404)
+        if not _manager_allowed(request.user, organization):
+            return None, organization, Response({"detail": "Workflow administration is not allowed."}, status=403)
+        return workflow, organization, None
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        workflow, organization, error = self._get(request, pk)
+        if error:
+            return error
+        try:
+            values = _workflow_values(request, organization)
+            steps = _parse_steps(request.data, organization)
+        except (TypeError, ValueError) as exc:
+            return Response({"detail": str(exc)}, status=400)
+        for field, value in values.items():
+            setattr(workflow, field, value)
+        workflow.version += 1
+        workflow.save(update_fields=[*values.keys(), "version", "updated_at"])
+        workflow.steps.all().delete()
+        ApprovalWorkflowStep.objects.bulk_create([
+            ApprovalWorkflowStep(workflow=workflow, **step) for step in steps
+        ])
+        workflow.refresh_from_db()
+        return Response(_workflow_data(workflow))
+
+    def delete(self, request, pk):
+        workflow, _organization, error = self._get(request, pk)
+        if error:
+            return error
+        workflow.is_active = False
+        workflow.save(update_fields=["is_active", "updated_at"])
+        return Response(status=204)
