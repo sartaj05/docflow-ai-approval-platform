@@ -178,3 +178,63 @@ class CloudStorageSyncItem(models.Model):
         ordering = ["name"]
         constraints = [models.UniqueConstraint(fields=["connection", "external_id"], name="integrations_cloud_item_uniq")]
         indexes = [models.Index(fields=["connection", "is_available"])]
+
+
+class ChatNotificationProvider(models.TextChoices):
+    SLACK = "SLACK", "Slack"
+    TEAMS = "TEAMS", "Microsoft Teams"
+
+
+class ChatNotificationChannel(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE,
+        related_name="chat_notification_channels",
+    )
+    name = models.CharField(max_length=150)
+    provider = models.CharField(max_length=10, choices=ChatNotificationProvider.choices)
+    webhook_url = models.CharField(max_length=2048)
+    events = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="created_chat_notification_channels", null=True, blank=True,
+    )
+    last_delivery_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["organization", "name"], name="integrations_chat_org_name_uniq")]
+
+    def save(self, *args, **kwargs):
+        self.webhook_url = encrypt_secret(self.webhook_url)
+        super().save(*args, **kwargs)
+
+    def get_webhook_url(self):
+        return decrypt_secret(self.webhook_url)
+
+    def subscribes_to(self, event_type):
+        return not self.events or event_type in self.events
+
+
+class ChatNotificationDeliveryStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    SENT = "SENT", "Sent"
+    FAILED = "FAILED", "Failed"
+
+
+class ChatNotificationDelivery(models.Model):
+    channel = models.ForeignKey(ChatNotificationChannel, on_delete=models.SET_NULL, null=True, related_name="deliveries")
+    event_type = models.CharField(max_length=80)
+    idempotency_key = models.CharField(max_length=255, unique=True)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=10, choices=ChatNotificationDeliveryStatus.choices, default=ChatNotificationDeliveryStatus.PENDING)
+    response_status = models.PositiveIntegerField(null=True, blank=True)
+    error_message = models.TextField(blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["event_type", "status"])]

@@ -144,6 +144,8 @@ def queue_webhook_event(document_request, event_type, actor=None, approval_step=
         if was_created:
             transaction.on_commit(partial(_schedule_delivery, delivery.pk))
         queued.append(delivery)
+    from apps.integrations.services.chat_notifications import queue_chat_event
+    queue_chat_event(document_request, event_type, payload)
     return queued
 
 

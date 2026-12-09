@@ -7,6 +7,8 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.integrations.models import WebhookDelivery, WebhookDeliveryStatus
+from apps.integrations.models import ChatNotificationDelivery
+from apps.integrations.services.chat_notifications import send_chat_notification
 from apps.integrations.services.webhook_service import (
     serialize_webhook_payload,
     validate_webhook_url,
@@ -37,6 +39,14 @@ def deliver_webhook_task(self, delivery_id):
         delivery.error_message = str(exc)
         delivery.save(update_fields=["status", "error_message", "updated_at"])
         return {"success": False, "delivery_id": delivery.pk, "error": str(exc)}
+
+
+@shared_task
+def deliver_chat_notification_task(delivery_id):
+    delivery = ChatNotificationDelivery.objects.select_related("channel").filter(pk=delivery_id).first()
+    if not delivery:
+        return {"success": False, "error": "Chat delivery not found."}
+    return send_chat_notification(delivery)
 
     now = timezone.now()
     delivery.attempt_count += 1
