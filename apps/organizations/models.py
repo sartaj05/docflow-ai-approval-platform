@@ -468,3 +468,43 @@ class DataMigrationItem(models.Model):
         indexes = [
             models.Index(fields=["job", "object_type"]),
         ]
+
+
+class OrganizationEncryptionKey(models.Model):
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="encryption_keys",
+    )
+    version = models.PositiveIntegerField()
+    key_ciphertext = models.CharField(max_length=4096)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_organization_encryption_keys",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    retired_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-version"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "version"],
+                name="unique_organization_key_version",
+            ),
+            models.UniqueConstraint(
+                fields=["organization"],
+                condition=models.Q(is_active=True),
+                name="unique_active_organization_key",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "is_active"]),
+        ]
+
+    def __str__(self):
+        return f"{self.organization.name} key v{self.version}"

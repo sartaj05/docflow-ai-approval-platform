@@ -70,6 +70,7 @@ from apps.api.document_security_views import DocumentDLPScanView, DocumentSecuri
 from apps.api.semantic_search_views import SemanticSearchAPIView, SearchAlertDetailView, SearchAlertView
 from apps.api.accounting_views import AccountingIntegrationSyncView, AccountingIntegrationView
 from apps.api.data_migration_views import DataMigrationDetailView, DataMigrationRestoreView, DataMigrationView
+from apps.api.tenant_key_views import TenantEncryptionKeyView
 
 
 urlpatterns = [
@@ -104,6 +105,7 @@ urlpatterns = [
     path("data/migrations/", DataMigrationView.as_view(), name="data-migration-list"),
     path("data/migrations/<int:pk>/", DataMigrationDetailView.as_view(), name="data-migration-detail"),
     path("data/migrations/<int:pk>/restore/", DataMigrationRestoreView.as_view(), name="data-migration-restore"),
+    path("security/encryption-keys/", TenantEncryptionKeyView.as_view(), name="tenant-encryption-keys"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),
