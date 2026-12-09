@@ -33,6 +33,19 @@ class ApprovalsRepository {
     return _performAction(stepId: stepId, action: 'comment', comment: comment);
   }
 
+  Future<Map<String, dynamic>> bulkAction({
+    required List<int> stepIds,
+    required String action,
+    String comment = '',
+  }) {
+    return apiClient.performBulkApprovalAction(
+      token: token,
+      stepIds: stepIds,
+      action: action,
+      comment: comment.trim(),
+    );
+  }
+
   Future<ApprovalActionResult> _performAction({
     required int stepId,
     required String action,

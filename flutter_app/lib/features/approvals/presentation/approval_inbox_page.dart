@@ -15,6 +15,8 @@ class ApprovalInboxPage extends StatefulWidget {
 
 class _ApprovalInboxPageState extends State<ApprovalInboxPage> {
   late Future<List<ApprovalInboxItem>> _inboxFuture;
+  final Set<int> _selectedStepIds = <int>{};
+  bool _bulkSubmitting = false;
 
   @override
   void initState() {
@@ -55,9 +57,31 @@ class _ApprovalInboxPageState extends State<ApprovalInboxPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _InboxHeader(count: items.length),
+                      if (_selectedStepIds.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        _BulkActionBar(
+                          count: _selectedStepIds.length,
+                          busy: _bulkSubmitting,
+                          onApprove: () => _runBulkAction('approve'),
+                          onReject: () => _runBulkAction('reject'),
+                          onComment: () => _runBulkAction('comment'),
+                          onClear: () => setState(() => _selectedStepIds.clear()),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       for (final item in items) ...[
-                        _InboxCard(item: item, onOpen: _openReview),
+                        _InboxCard(
+                          item: item,
+                          selected: _selectedStepIds.contains(item.id),
+                          onToggle: (selected) => setState(() {
+                            if (selected) {
+                              _selectedStepIds.add(item.id);
+                            } else {
+                              _selectedStepIds.remove(item.id);
+                            }
+                          }),
+                          onOpen: _openReview,
+                        ),
                         const SizedBox(height: 12),
                       ],
                     ],
@@ -87,6 +111,89 @@ class _ApprovalInboxPageState extends State<ApprovalInboxPage> {
     setState(() {
       _inboxFuture = widget.repository.fetchInbox();
     });
+  }
+
+  Future<void> _runBulkAction(String action) async {
+    if (_selectedStepIds.isEmpty || _bulkSubmitting) return;
+    final commentController = TextEditingController();
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_humanize(action)} ${_selectedStepIds.length} steps?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              action == 'approve'
+                  ? 'This will record an approval for every selected step.'
+                  : action == 'reject'
+                      ? 'This will reject every selected step and close its request.'
+                      : 'Add one comment to every selected step.',
+            ),
+            if (action != 'approve') ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: commentController,
+                minLines: 2,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: action == 'reject' ? 'Rejection reason' : 'Comment',
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(commentController.text.trim()),
+            child: Text(_humanize(action)),
+          ),
+        ],
+      ),
+    );
+    commentController.dispose();
+    if (comment == null || !mounted) return;
+    if ((action == 'reject' || action == 'comment') && comment.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A comment is required for this action.')),
+      );
+      return;
+    }
+    setState(() => _bulkSubmitting = true);
+    try {
+      final result = await widget.repository.bulkAction(
+        stepIds: _selectedStepIds.toList(growable: false),
+        action: action,
+        comment: comment,
+      );
+      if (!mounted) return;
+      setState(() {
+        _bulkSubmitting = false;
+        _selectedStepIds.clear();
+        _inboxFuture = widget.repository.fetchInbox();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${result['processed'] ?? 0} processed, ${result['failed'] ?? 0} failed.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _bulkSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_errorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
   }
 
   Future<void> _openReview(ApprovalInboxItem item) async {
@@ -135,9 +242,16 @@ class _InboxHeader extends StatelessWidget {
 }
 
 class _InboxCard extends StatelessWidget {
-  const _InboxCard({required this.item, required this.onOpen});
+  const _InboxCard({
+    required this.item,
+    required this.selected,
+    required this.onToggle,
+    required this.onOpen,
+  });
 
   final ApprovalInboxItem item;
+  final bool selected;
+  final ValueChanged<bool> onToggle;
   final ValueChanged<ApprovalInboxItem> onOpen;
 
   @override
@@ -156,6 +270,10 @@ class _InboxCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Checkbox(
+                    value: selected,
+                    onChanged: (value) => onToggle(value == true),
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,6 +336,63 @@ class _InboxCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BulkActionBar extends StatelessWidget {
+  const _BulkActionBar({
+    required this.count,
+    required this.busy,
+    required this.onApprove,
+    required this.onReject,
+    required this.onComment,
+    required this.onClear,
+  });
+
+  final int count;
+  final bool busy;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+  final VoidCallback onComment;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('$count selected', style: const TextStyle(fontWeight: FontWeight.w700)),
+            OutlinedButton.icon(
+              onPressed: busy ? null : onComment,
+              icon: const Icon(Icons.comment_outlined),
+              label: const Text('Comment all'),
+            ),
+            OutlinedButton.icon(
+              onPressed: busy ? null : onReject,
+              icon: const Icon(Icons.close),
+              label: const Text('Reject all'),
+            ),
+            FilledButton.icon(
+              onPressed: busy ? null : onApprove,
+              icon: busy
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check),
+              label: const Text('Approve all'),
+            ),
+            TextButton(onPressed: busy ? null : onClear, child: const Text('Clear')),
+          ],
         ),
       ),
     );

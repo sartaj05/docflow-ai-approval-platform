@@ -204,6 +204,25 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> performBulkApprovalAction({
+    required String token,
+    required List<int> stepIds,
+    required String action,
+    String comment = '',
+  }) async {
+    final response = await _client.post(
+      _endpoint('inbox/bulk-action/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'step_ids': stepIds,
+        'action': action,
+        'comment': comment,
+        'confirm': action == 'approve' || action == 'reject',
+      }),
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> fetchNotifications({
     required String token,
     String status = 'all',

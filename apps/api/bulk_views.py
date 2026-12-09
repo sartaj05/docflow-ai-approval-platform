@@ -18,6 +18,7 @@ class BulkStepActionInputSerializer(serializers.Serializer):
     )
     action = serializers.ChoiceField(choices=["approve", "reject", "comment"])
     comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def validate_step_ids(self, values):
         if len(values) != len(set(values)):
@@ -28,6 +29,10 @@ class BulkStepActionInputSerializer(serializers.Serializer):
         if attrs["action"] in {"reject", "comment"} and not attrs.get("comment", "").strip():
             raise serializers.ValidationError({
                 "comment": "A non-empty comment is required for reject and comment actions.",
+            })
+        if attrs["action"] in {"approve", "reject"} and not attrs.get("confirm"):
+            raise serializers.ValidationError({
+                "confirm": "Explicit confirmation is required for bulk approval decisions.",
             })
         return attrs
 
