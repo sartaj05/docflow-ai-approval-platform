@@ -12,6 +12,8 @@ class SearchRepository {
     String searchType = 'all',
     String? status,
     String? riskLevel,
+    String? category,
+    String? priority,
     String? dateFrom,
     String? dateTo,
     int? savedFilterId,
@@ -22,6 +24,8 @@ class SearchRepository {
     };
     _add(filters, 'status', status);
     _add(filters, 'risk_level', riskLevel);
+    _add(filters, 'category', category);
+    _add(filters, 'priority', priority);
     _add(filters, 'date_from', dateFrom);
     _add(filters, 'date_to', dateTo);
     if (savedFilterId != null) filters['saved_filter'] = '$savedFilterId';

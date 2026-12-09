@@ -199,7 +199,18 @@ def apply_date_filters(queryset, date_from=None, date_to=None, field_name="creat
     return queryset
 
 
-def search_requests(user, query, status=None, risk_level=None, date_from=None, date_to=None, limit=25):
+def search_requests(
+    user,
+    query,
+    status=None,
+    risk_level=None,
+    category=None,
+    priority=None,
+    department=None,
+    date_from=None,
+    date_to=None,
+    limit=25,
+):
     qs = get_scoped_requests(user)
     request_id_query = Q()
 
@@ -218,14 +229,15 @@ def search_requests(user, query, status=None, risk_level=None, date_from=None, d
         elif connection.vendor == "postgresql":
             from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 
-            vector = (
-                SearchVector("title", weight="A")
-                + SearchVector("description", weight="B")
-                + SearchVector("ai_summary", weight="B")
-                + SearchVector("ai_category", weight="C")
-                + SearchVector("risk_notes", weight="C")
+            vector = SearchVector(
+                "title",
+                "description",
+                "ai_summary",
+                "ai_category",
+                "risk_notes",
+                config="simple",
             )
-            search_query = SearchQuery(query, search_type="websearch")
+            search_query = SearchQuery(query, search_type="websearch", config="simple")
             qs = qs.annotate(search_rank=SearchRank(vector, search_query)).filter(
                 search_rank__gt=0
             ).order_by("-search_rank", "-created_at")
@@ -249,6 +261,15 @@ def search_requests(user, query, status=None, risk_level=None, date_from=None, d
 
     if risk_level:
         qs = qs.filter(risk_level=risk_level)
+
+    if category:
+        qs = qs.filter(category=category)
+
+    if priority:
+        qs = qs.filter(priority=priority)
+
+    if department:
+        qs = qs.filter(department_id=department)
 
     qs = apply_date_filters(qs, date_from, date_to)
 
@@ -298,23 +319,42 @@ def search_documents(user, query, date_from=None, date_to=None, limit=25):
     qs = get_scoped_documents(user)
 
     if query:
-        qs = qs.filter(
-            Q(original_filename__icontains=query)
-            | Q(file_type__icontains=query)
-            | Q(extracted_text__icontains=query)
-            | Q(ai_summary__icontains=query)
-            | Q(ai_category__icontains=query)
-            | Q(risk_notes__icontains=query)
-            | Q(request__title__icontains=query)
-            | Q(request__description__icontains=query)
-            | Q(uploaded_by__username__icontains=query)
-            | Q(uploaded_by__email__icontains=query)
-            | Q(uploaded_by__full_name__icontains=query)
-        )
+        if connection.vendor == "postgresql":
+            from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+
+            vector = SearchVector(
+                "original_filename",
+                "file_type",
+                "extracted_text",
+                "ai_summary",
+                "ai_category",
+                "risk_notes",
+                config="simple",
+            )
+            search_query = SearchQuery(query, search_type="websearch", config="simple")
+            qs = qs.annotate(search_rank=SearchRank(vector, search_query)).filter(
+                search_rank__gt=0
+            ).order_by("-search_rank", "-created_at")
+        else:
+            qs = qs.filter(
+                Q(original_filename__icontains=query)
+                | Q(file_type__icontains=query)
+                | Q(extracted_text__icontains=query)
+                | Q(ai_summary__icontains=query)
+                | Q(ai_category__icontains=query)
+                | Q(risk_notes__icontains=query)
+                | Q(request__title__icontains=query)
+                | Q(request__description__icontains=query)
+                | Q(uploaded_by__username__icontains=query)
+                | Q(uploaded_by__email__icontains=query)
+                | Q(uploaded_by__full_name__icontains=query)
+            )
 
     qs = apply_date_filters(qs, date_from, date_to)
 
-    return qs.order_by("-created_at")[:limit]
+    if connection.vendor != "postgresql" or not query:
+        qs = qs.order_by("-created_at")
+    return qs[:limit]
 
 
 def search_audit_logs(user, query, date_from=None, date_to=None, limit=25):
@@ -343,6 +383,9 @@ def build_global_search_results(user, cleaned_data):
     search_type = cleaned_data.get("search_type") or "all"
     status = cleaned_data.get("status")
     risk_level = cleaned_data.get("risk_level")
+    category = cleaned_data.get("category")
+    priority = cleaned_data.get("priority")
+    department = cleaned_data.get("department")
     date_from = cleaned_data.get("date_from")
     date_to = cleaned_data.get("date_to")
 
@@ -364,7 +407,7 @@ def build_global_search_results(user, cleaned_data):
         },
     }
 
-    if not query and not status and not risk_level and not date_from and not date_to:
+    if not query and not status and not risk_level and not category and not priority and not department and not date_from and not date_to:
         return results
 
     if search_type in ["all", "requests"]:
@@ -374,6 +417,9 @@ def build_global_search_results(user, cleaned_data):
                 query=query,
                 status=status,
                 risk_level=risk_level,
+                category=category,
+                priority=priority,
+                department=department,
                 date_from=date_from,
                 date_to=date_to,
             )

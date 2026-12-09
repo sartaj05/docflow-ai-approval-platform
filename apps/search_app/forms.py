@@ -1,5 +1,7 @@
 from django import forms
 
+from apps.approvals.models import RequestCategory, RequestPriority
+
 
 class GlobalSearchForm(forms.Form):
     q = forms.CharField(
@@ -59,6 +61,29 @@ class GlobalSearchForm(forms.Form):
         widget=forms.Select(
             attrs={
                 "class": "form-select",
+            }
+        ),
+    )
+
+    category = forms.ChoiceField(
+        required=False,
+        choices=[("", "All Categories"), *RequestCategory.choices],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    priority = forms.ChoiceField(
+        required=False,
+        choices=[("", "All Priorities"), *RequestPriority.choices],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    department = forms.IntegerField(
+        required=False,
+        min_value=1,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Department ID",
             }
         ),
     )

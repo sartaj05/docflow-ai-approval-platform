@@ -33,6 +33,18 @@ class _SearchPageState extends State<SearchPage> {
     'CANCELLED',
   ];
   static const _riskLevels = ['LOW', 'MEDIUM', 'HIGH'];
+  static const _categories = [
+    'PURCHASE',
+    'LEAVE',
+    'VENDOR_PAYMENT',
+    'CONTRACT',
+    'HR_DOCUMENT',
+    'STUDENT_INSTITUTE_REQUEST',
+    'MEDICAL',
+    'TENDER',
+    'GENERAL',
+  ];
+  static const _priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 
   late final TextEditingController _queryController;
   late Future<List<SavedSearchFilter>> _savedFiltersFuture;
@@ -40,6 +52,8 @@ class _SearchPageState extends State<SearchPage> {
   String _searchType = 'all';
   String? _status;
   String? _riskLevel;
+  String? _category;
+  String? _priority;
   DateTime? _dateFrom;
   DateTime? _dateTo;
   List<Map<String, dynamic>> _suggestions = const [];
@@ -88,11 +102,15 @@ class _SearchPageState extends State<SearchPage> {
                   searchType: _searchType,
                   status: _status,
                   riskLevel: _riskLevel,
+                  category: _category,
+                  priority: _priority,
                   dateFrom: _dateFrom,
                   dateTo: _dateTo,
                   searchTypes: _searchTypes,
                   statuses: _statuses,
                   riskLevels: _riskLevels,
+                  categories: _categories,
+                  priorities: _priorities,
                   suggestions: _suggestions,
                   onQueryChanged: _onQueryChanged,
                   onSuggestionSelected: _selectSuggestion,
@@ -100,6 +118,8 @@ class _SearchPageState extends State<SearchPage> {
                       setState(() => _searchType = value ?? 'all'),
                   onStatusChanged: (value) => setState(() => _status = value),
                   onRiskChanged: (value) => setState(() => _riskLevel = value),
+                  onCategoryChanged: (value) => setState(() => _category = value),
+                  onPriorityChanged: (value) => setState(() => _priority = value),
                   onDateFromChanged: (value) =>
                       setState(() => _dateFrom = value),
                   onDateToChanged: (value) => setState(() => _dateTo = value),
@@ -185,6 +205,8 @@ class _SearchPageState extends State<SearchPage> {
         searchType: _searchType,
         status: _status,
         riskLevel: _riskLevel,
+        category: _category,
+        priority: _priority,
         dateFrom: _dateFrom == null ? null : _apiDate(_dateFrom!),
         dateTo: _dateTo == null ? null : _apiDate(_dateTo!),
       );
@@ -197,6 +219,8 @@ class _SearchPageState extends State<SearchPage> {
     if (query.isNotEmpty) payload['q'] = query;
     if (_status != null) payload['status'] = _status;
     if (_riskLevel != null) payload['risk_level'] = _riskLevel;
+    if (_category != null) payload['category'] = _category;
+    if (_priority != null) payload['priority'] = _priority;
     if (_dateFrom != null) payload['date_from'] = _apiDate(_dateFrom!);
     if (_dateTo != null) payload['date_to'] = _apiDate(_dateTo!);
     return payload;
@@ -270,6 +294,12 @@ class _SearchPageState extends State<SearchPage> {
     _riskLevel = filters['risk_level'] is String
         ? filters['risk_level'] as String
         : null;
+    _category = filters['category'] is String
+        ? filters['category'] as String
+        : null;
+    _priority = filters['priority'] is String
+        ? filters['priority'] as String
+        : null;
     _dateFrom = _parseDate(filters['date_from']);
     _dateTo = _parseDate(filters['date_to']);
     setState(() {
@@ -305,11 +335,15 @@ class _SearchControls extends StatelessWidget {
     required this.searchType,
     required this.status,
     required this.riskLevel,
+    required this.category,
+    required this.priority,
     required this.dateFrom,
     required this.dateTo,
     required this.searchTypes,
     required this.statuses,
     required this.riskLevels,
+    required this.categories,
+    required this.priorities,
     required this.suggestions,
     required this.onQueryChanged,
     required this.onSuggestionSelected,
@@ -326,17 +360,23 @@ class _SearchControls extends StatelessWidget {
   final String searchType;
   final String? status;
   final String? riskLevel;
+  final String? category;
+  final String? priority;
   final DateTime? dateFrom;
   final DateTime? dateTo;
   final List<String> searchTypes;
   final List<String> statuses;
   final List<String> riskLevels;
+  final List<String> categories;
+  final List<String> priorities;
   final List<Map<String, dynamic>> suggestions;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<Map<String, dynamic>> onSuggestionSelected;
   final ValueChanged<String?> onSearchTypeChanged;
   final ValueChanged<String?> onStatusChanged;
   final ValueChanged<String?> onRiskChanged;
+  final ValueChanged<String?> onCategoryChanged;
+  final ValueChanged<String?> onPriorityChanged;
   final ValueChanged<DateTime?> onDateFromChanged;
   final ValueChanged<DateTime?> onDateToChanged;
   final VoidCallback onSearch;
@@ -395,6 +435,18 @@ class _SearchControls extends StatelessWidget {
                     value: riskLevel,
                     values: riskLevels,
                     onChanged: onRiskChanged,
+                  ),
+                  _SearchDropdown(
+                    label: 'Category',
+                    value: category,
+                    values: categories,
+                    onChanged: onCategoryChanged,
+                  ),
+                  _SearchDropdown(
+                    label: 'Priority',
+                    value: priority,
+                    values: priorities,
+                    onChanged: onPriorityChanged,
                   ),
                 ];
                 return Wrap(spacing: 12, runSpacing: 12, children: fields);
