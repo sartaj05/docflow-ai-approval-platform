@@ -5,6 +5,7 @@ class TokenStorage {
     : _storage = storage ?? const FlutterSecureStorage();
 
   static const _tokenKey = 'docflow_access_token';
+  static const _refreshTokenKey = 'docflow_refresh_token';
 
   final FlutterSecureStorage _storage;
 
@@ -13,5 +14,12 @@ class TokenStorage {
   Future<void> writeToken(String token) =>
       _storage.write(key: _tokenKey, value: token);
 
+  Future<String?> readRefreshToken() => _storage.read(key: _refreshTokenKey);
+
+  Future<void> writeRefreshToken(String token) =>
+      _storage.write(key: _refreshTokenKey, value: token);
+
   Future<void> deleteToken() => _storage.delete(key: _tokenKey);
+
+  Future<void> deleteRefreshToken() => _storage.delete(key: _refreshTokenKey);
 }

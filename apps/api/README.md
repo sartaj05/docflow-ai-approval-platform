@@ -4,7 +4,7 @@ Base URLs: /api/v1/ and /api/v2/
 
 The v1 and v2 routes currently expose the same stable contract. v1 remains supported for existing clients; v2 is available for clients that want an explicit current-version base URL. A breaking API change must introduce a new version contract and update the OpenAPI schema before v1 is deprecated.
 
-The API uses Django REST Framework and requires an authenticated user with an active account and organization. Request and attachment visibility follows the user's role and organization. Authentication supports sessions, HTTP Basic, and per-user API tokens. Use HTTPS for remote access. Create or rotate a token with POST /api/v1/auth/token/; revoke it with DELETE /api/v1/auth/token/. Send the returned value in the Authorization header as Token followed by the token.
+The API uses Django REST Framework and requires an authenticated user with an active account and organization. Request and attachment visibility follows the user's role and organization. Authentication supports sessions, HTTP Basic, and per-user API tokens. Use HTTPS for remote access. Create or rotate an access/refresh pair with POST /api/v1/auth/token/; rotate it with POST /api/v1/auth/token/refresh/; revoke the current session with DELETE /api/v1/auth/token/ or every session with POST /api/v1/auth/logout-all/. Send the access secret in the Authorization header as Token followed by the token.
 
 The OpenAPI 3 schema is available at GET /api/v1/schema/ or GET /api/v2/schema/. The version root lists the available resources and returns the `X-DocFlow-API-Version` response header.
 
@@ -37,6 +37,8 @@ Authenticated API users are limited to 120 requests per minute. Token issue and 
 | POST | /notifications/read-all/ | Mark all notifications as read |
 | GET, PATCH | /notifications/preferences/ | Read or update the user's preferences |
 | POST, DELETE | /auth/token/ | Issue, rotate, or revoke the current user's API token |
+| POST | /auth/token/refresh/ | Rotate an access/refresh pair using a refresh token |
+| POST | /auth/logout-all/ | Revoke all access and refresh tokens for the current user |
 | GET | /auth/sso/{provider_id}/start/ | Return a signed OIDC authorization URL for a registered redirect URI |
 | GET | /auth/sso/callback/ | Validate the OIDC callback and redirect with an API token handoff |
 | GET | /reports/summary/ | Read request, department, and risk summaries |

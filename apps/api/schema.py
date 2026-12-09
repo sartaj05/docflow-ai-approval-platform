@@ -387,6 +387,18 @@ class OpenAPISchemaView(APIView):
                     "Token revocation result.",
                 ),
             },
+            "/auth/token/refresh/": {
+                "post": operation(
+                    "Rotate an access token from a refresh token",
+                    "New access and refresh token pair.",
+                ),
+            },
+            "/auth/logout-all/": {
+                "post": operation(
+                    "Revoke all current access and refresh tokens",
+                    "Revocation counts.",
+                ),
+            },
         }
         schema = {
             "openapi": "3.0.3",

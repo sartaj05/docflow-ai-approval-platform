@@ -329,6 +329,7 @@ REST_FRAMEWORK = {
         "user": "120/minute",
         "anon": "20/minute",
         "token-issue": "5/hour",
+        "token-refresh": "30/hour",
     },
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",

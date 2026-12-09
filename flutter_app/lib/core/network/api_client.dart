@@ -39,6 +39,24 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> refreshAccessToken(String refreshToken) async {
+    final response = await _client.post(
+      _endpoint('auth/token/refresh/'),
+      headers: _jsonHeaders,
+      body: jsonEncode({'refresh_token': refreshToken}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> logoutAll(String token) async {
+    final response = await _client.post(
+      _endpoint('auth/logout-all/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> startOidcLogin({
     required int providerId,
     String? redirectUri,
@@ -924,6 +942,11 @@ class ApiClient {
   Map<String, String> _tokenHeaders(String token) => {
     'Accept': 'application/json',
     'Authorization': 'Token $token',
+  };
+
+  Map<String, String> get _jsonHeaders => const {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
   };
 
   Map<String, String> _jsonTokenHeaders(String token) => {

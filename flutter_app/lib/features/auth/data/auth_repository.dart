@@ -50,10 +50,15 @@ class UserProfile {
 }
 
 class AuthSession {
-  const AuthSession({required this.token, required this.profile});
+  const AuthSession({
+    required this.token,
+    required this.profile,
+    this.refreshToken,
+  });
 
   final String token;
   final UserProfile profile;
+  final String? refreshToken;
 }
 
 class AuthRepository {
@@ -79,10 +84,18 @@ class AuthRepository {
       );
     }
 
+    final refreshToken = tokenResponse['refresh_token'];
     final profile = UserProfile.fromJson(await apiClient.fetchProfile(token));
     await storage.writeToken(token);
+    if (refreshToken is String && refreshToken.isNotEmpty) {
+      await storage.writeRefreshToken(refreshToken);
+    }
 
-    return AuthSession(token: token, profile: profile);
+    return AuthSession(
+      token: token,
+      profile: profile,
+      refreshToken: refreshToken is String ? refreshToken : null,
+    );
   }
 
   Future<AuthSession?> restoreSession() async {
@@ -91,10 +104,47 @@ class AuthRepository {
 
     try {
       final profile = UserProfile.fromJson(await apiClient.fetchProfile(token));
-      return AuthSession(token: token, profile: profile);
+      return AuthSession(
+        token: token,
+        profile: profile,
+        refreshToken: await storage.readRefreshToken(),
+      );
     } on ApiException catch (error) {
-      if (error.statusCode == 401 || error.statusCode == 403) {
+      if (error.statusCode == 401) {
+        final refreshToken = await storage.readRefreshToken();
+        if (refreshToken != null && refreshToken.isNotEmpty) {
+          try {
+            final response = await apiClient.refreshAccessToken(refreshToken);
+            final refreshedToken = response['token'];
+            final rotatedRefreshToken = response['refresh_token'];
+            if (refreshedToken is String && refreshedToken.isNotEmpty) {
+              await storage.writeToken(refreshedToken);
+              if (rotatedRefreshToken is String &&
+                  rotatedRefreshToken.isNotEmpty) {
+                await storage.writeRefreshToken(rotatedRefreshToken);
+              }
+              final profile = UserProfile.fromJson(
+                await apiClient.fetchProfile(refreshedToken),
+              );
+              return AuthSession(
+                token: refreshedToken,
+                profile: profile,
+                refreshToken: rotatedRefreshToken is String
+                    ? rotatedRefreshToken
+                    : refreshToken,
+              );
+            }
+          } on ApiException {
+            // Fall through and clear invalid credentials below.
+          }
+        }
         await storage.deleteToken();
+        await storage.deleteRefreshToken();
+        return null;
+      }
+      if (error.statusCode == 403) {
+        await storage.deleteToken();
+        await storage.deleteRefreshToken();
         return null;
       }
       rethrow;
@@ -105,10 +155,11 @@ class AuthRepository {
     final token = await storage.readToken();
     try {
       if (token != null && token.isNotEmpty) {
-        await apiClient.revokeToken(token);
+        await apiClient.logoutAll(token);
       }
     } finally {
       await storage.deleteToken();
+      await storage.deleteRefreshToken();
     }
   }
 }
