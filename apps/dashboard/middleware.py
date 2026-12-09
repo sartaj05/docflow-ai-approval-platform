@@ -1,9 +1,12 @@
 from django.conf import settings
+from django.http import JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.deprecation import MiddlewareMixin
 
 from apps.dashboard.models import MaintenanceMode
+from apps.accounts.models import UserRole
+from apps.organizations.models import OrganizationPlatformSettings
 
 
 class MaintenanceModeMiddleware(MiddlewareMixin):
@@ -42,7 +45,7 @@ class MaintenanceModeMiddleware(MiddlewareMixin):
             return None
 
         if not maintenance.is_enabled:
-            return None
+            return self.process_tenant_maintenance(request)
 
         if self.is_allowed_ip(request, maintenance):
             return None
@@ -78,6 +81,23 @@ class MaintenanceModeMiddleware(MiddlewareMixin):
             status=503,
         )
 
+    def process_tenant_maintenance(self, request):
+        if not path_is_api(request.path) or not request.user.is_authenticated:
+            return None
+        profile = getattr(request.user, "profile", None)
+        organization = getattr(profile, "organization", None)
+        if not organization:
+            return None
+        settings = OrganizationPlatformSettings.objects.filter(organization=organization).first()
+        if not settings or not settings.maintenance_enabled:
+            return None
+        if request.user.is_superuser or getattr(profile, "role", None) == UserRole.ORG_ADMIN:
+            return None
+        return JsonResponse(
+            {"detail": settings.maintenance_message, "organization_maintenance": True},
+            status=503,
+        )
+
     def is_allowed_ip(self, request, maintenance):
         allowed_ips = maintenance.allowed_ip_list
 
@@ -95,3 +115,7 @@ class MaintenanceModeMiddleware(MiddlewareMixin):
             return forwarded_for.split(",")[0].strip()
 
         return request.META.get("REMOTE_ADDR", "")
+
+
+def path_is_api(path):
+    return path.startswith("/api/v1/") or path.startswith("/api/v2/")

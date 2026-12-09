@@ -508,3 +508,67 @@ class OrganizationEncryptionKey(models.Model):
 
     def __str__(self):
         return f"{self.organization.name} key v{self.version}"
+
+
+class OrganizationFeatureFlag(models.Model):
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="feature_flags",
+    )
+    key = models.CharField(max_length=120)
+    enabled = models.BooleanField(default=False)
+    config = models.JSONField(default=dict, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="updated_organization_feature_flags",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "key"],
+                name="unique_organization_feature_flag",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "enabled"]),
+        ]
+
+    def __str__(self):
+        return f"{self.organization.name}: {self.key}"
+
+
+class OrganizationPlatformSettings(models.Model):
+    organization = models.OneToOneField(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="platform_settings",
+    )
+    maintenance_enabled = models.BooleanField(default=False)
+    maintenance_message = models.TextField(default="This organization is temporarily unavailable for maintenance.")
+    api_rate_limit_per_minute = models.PositiveIntegerField(default=120)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="updated_organization_platform_settings",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["maintenance_enabled"]),
+            models.Index(fields=["api_rate_limit_per_minute"]),
+        ]
+
+    def __str__(self):
+        return f"Platform settings for {self.organization.name}"

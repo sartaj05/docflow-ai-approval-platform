@@ -71,6 +71,7 @@ from apps.api.semantic_search_views import SemanticSearchAPIView, SearchAlertDet
 from apps.api.accounting_views import AccountingIntegrationSyncView, AccountingIntegrationView
 from apps.api.data_migration_views import DataMigrationDetailView, DataMigrationRestoreView, DataMigrationView
 from apps.api.tenant_key_views import TenantEncryptionKeyView
+from apps.api.platform_views import OrganizationFeatureFlagView, OrganizationPlatformSettingsView
 
 
 urlpatterns = [
@@ -106,6 +107,8 @@ urlpatterns = [
     path("data/migrations/<int:pk>/", DataMigrationDetailView.as_view(), name="data-migration-detail"),
     path("data/migrations/<int:pk>/restore/", DataMigrationRestoreView.as_view(), name="data-migration-restore"),
     path("security/encryption-keys/", TenantEncryptionKeyView.as_view(), name="tenant-encryption-keys"),
+    path("platform/feature-flags/", OrganizationFeatureFlagView.as_view(), name="organization-feature-flags"),
+    path("platform/settings/", OrganizationPlatformSettingsView.as_view(), name="organization-platform-settings"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),
