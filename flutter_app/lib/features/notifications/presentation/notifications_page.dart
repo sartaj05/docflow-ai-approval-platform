@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../data/notification_models.dart';
 import '../data/notifications_repository.dart';
 
@@ -33,11 +34,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   late Future<NotificationPage> _notificationsFuture;
   Timer? _pollingTimer;
+  late final VoidCallback _pushListener;
   DateTime? _latestCreatedAt;
   String _status = 'all';
   String? _notificationType;
   int? _unreadCount;
   bool _markingAllRead = false;
+  bool _loadingMore = false;
   final Set<int> _readingIds = <int>{};
 
   @override
@@ -48,12 +51,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
       const Duration(seconds: 30),
       (_) => _pollForUpdates(),
     );
+    _pushListener = _handlePushNotification;
+    PushNotificationService.latest.addListener(_pushListener);
   }
 
   @override
   void dispose() {
     _pollingTimer?.cancel();
+    PushNotificationService.latest.removeListener(_pushListener);
     super.dispose();
+  }
+
+  void _handlePushNotification() {
+    final push = PushNotificationService.latest.value;
+    if (!mounted || push == null) return;
+    _reload();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          push.body.isEmpty ? push.title : '${push.title}: ${push.body}',
+        ),
+      ),
+    );
   }
 
   @override
@@ -89,6 +108,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       const NotificationPage(
                         count: 0,
                         unreadCount: 0,
+                        next: null,
+                        previous: null,
                         results: <AppNotification>[],
                       );
                   _unreadCount ??= page.unreadCount;
@@ -124,6 +145,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           ),
                           const SizedBox(height: 12),
                         ],
+                      if (page.hasNext)
+                        Align(
+                          alignment: Alignment.center,
+                          child: OutlinedButton.icon(
+                            onPressed: _loadingMore ? null : _loadMore,
+                            icon: _loadingMore
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.expand_more),
+                            label: Text(
+                              _loadingMore ? 'Loading...' : 'Load more',
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 },
@@ -135,21 +174,45 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  Future<NotificationPage> _loadNotifications() async {
-    final page = await widget.repository.fetchNotifications(
+  Future<NotificationPage> _loadNotifications({int page = 1}) async {
+    final result = await widget.repository.fetchNotifications(
       status: _status,
       notificationType: _notificationType,
+      page: page,
     );
-    if (page.results.isNotEmpty) {
-      final dates = page.results
+    if (result.results.isNotEmpty) {
+      final dates = result.results
           .map((notification) => notification.createdAt)
           .whereType<DateTime>();
       if (dates.isNotEmpty) {
         _latestCreatedAt = dates.reduce((a, b) => a.isAfter(b) ? a : b);
       }
     }
-    _unreadCount = page.unreadCount;
-    return page;
+    _unreadCount = result.unreadCount;
+    return result;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore) return;
+    final current = await _notificationsFuture;
+    if (!current.hasNext) return;
+    setState(() => _loadingMore = true);
+    try {
+      final next = await widget.repository.fetchNotifications(
+        status: _status,
+        notificationType: _notificationType,
+        page: current.nextPage,
+      );
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+        _notificationsFuture = Future.value(current.append(next));
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      _showError(error);
+    }
   }
 
   Future<void> _refresh() async {

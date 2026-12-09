@@ -22,6 +22,7 @@ class RequestsPage extends StatefulWidget {
 
 class _RequestsPageState extends State<RequestsPage> {
   late Future<RequestPage> _requestsFuture;
+  bool _loadingMore = false;
 
   @override
   void initState() {
@@ -45,6 +46,8 @@ class _RequestsPageState extends State<RequestsPage> {
                 onRetry: _setRequestsFuture,
                 onOpen: _openDetail,
                 onCreate: _openCreate,
+                loadingMore: _loadingMore,
+                onLoadMore: _loadMore,
               ),
             ),
           ),
@@ -69,6 +72,29 @@ class _RequestsPageState extends State<RequestsPage> {
     setState(() {
       _requestsFuture = widget.repository.fetchRequests();
     });
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore) return;
+    final current = await _requestsFuture;
+    if (!current.hasNext) return;
+    setState(() => _loadingMore = true);
+    try {
+      final next = await widget.repository.fetchRequests(
+        page: current.nextPage,
+      );
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+        _requestsFuture = Future.value(current.append(next));
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_errorMessage(error))));
+    }
   }
 
   Future<void> _openCreate() async {
@@ -100,12 +126,16 @@ class _RequestsContent extends StatelessWidget {
     required this.onRetry,
     required this.onOpen,
     required this.onCreate,
+    required this.loadingMore,
+    required this.onLoadMore,
   });
 
   final Future<RequestPage> future;
   final VoidCallback onRetry;
   final ValueChanged<ApprovalRequestSummary> onOpen;
   final VoidCallback onCreate;
+  final bool loadingMore;
+  final VoidCallback onLoadMore;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +171,20 @@ class _RequestsContent extends StatelessWidget {
               _RequestCard(request: request, onTap: () => onOpen(request)),
               const SizedBox(height: 12),
             ],
+            if (page.hasNext)
+              Align(
+                alignment: Alignment.center,
+                child: OutlinedButton.icon(
+                  onPressed: loadingMore ? null : onLoadMore,
+                  icon: loadingMore
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.expand_more),
+                  label: Text(loadingMore ? 'Loading...' : 'Load more'),
+                ),
+              ),
           ],
         );
       },

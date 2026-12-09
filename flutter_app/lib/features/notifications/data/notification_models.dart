@@ -2,18 +2,38 @@ class NotificationPage {
   const NotificationPage({
     required this.count,
     required this.unreadCount,
+    required this.next,
+    required this.previous,
     required this.results,
   });
 
   final int count;
   final int unreadCount;
+  final String? next;
+  final String? previous;
   final List<AppNotification> results;
+
+  bool get hasNext => next != null;
+
+  int get nextPage => _pageFromUrl(next) ?? 2;
+
+  NotificationPage append(NotificationPage page) {
+    return NotificationPage(
+      count: page.count,
+      unreadCount: page.unreadCount,
+      next: page.next,
+      previous: previous,
+      results: [...results, ...page.results],
+    );
+  }
 
   factory NotificationPage.fromJson(Map<String, dynamic> json) {
     final rawResults = json['results'];
     return NotificationPage(
       count: _asInt(json['count']),
       unreadCount: _asInt(json['unread_count']),
+      next: _asNullableString(json['next']),
+      previous: _asNullableString(json['previous']),
       results: rawResults is List
           ? rawResults
                 .whereType<Map<String, dynamic>>()
@@ -138,6 +158,11 @@ class NotificationPreferences {
 }
 
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
+
+int? _pageFromUrl(String? value) {
+  if (value == null) return null;
+  return int.tryParse(Uri.parse(value).queryParameters['page'] ?? '');
+}
 
 int? _asNullableInt(Object? value) {
   if (value == null) return null;

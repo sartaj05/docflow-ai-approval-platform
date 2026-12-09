@@ -19,7 +19,9 @@ void main() {
               'description': 'Please review @alex',
               'actor': 'Reviewer',
               'badge': 'comment',
-              'meta': {'mentioned': ['alex']},
+              'meta': {
+                'mentioned': ['alex'],
+              },
             },
           ]),
           200,
@@ -27,7 +29,9 @@ void main() {
       }
       expect(request.method, 'POST');
       expect(request.url.path, '/api/v1/requests/42/discussion/comments/');
-      expect(jsonDecode(request.body), {'message': 'Please review @alex'});
+      expect(jsonDecode((request as http.Request).body), {
+        'message': 'Please review @alex',
+      });
       return http.Response(
         jsonEncode({
           'id': 8,

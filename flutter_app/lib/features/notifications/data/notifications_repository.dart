@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/offline_json_cache.dart';
 import 'notification_models.dart';
 
 class NotificationsRepository {
@@ -6,17 +7,34 @@ class NotificationsRepository {
 
   final ApiClient apiClient;
   final String token;
+  static final OfflineJsonCache _cache = OfflineJsonCache();
 
   Future<NotificationPage> fetchNotifications({
     String status = 'all',
     String? notificationType,
+    int page = 1,
   }) async {
-    final response = await apiClient.fetchNotifications(
-      token: token,
-      status: status,
-      notificationType: notificationType,
-    );
-    return NotificationPage.fromJson(response);
+    final cacheKey = [
+      'docflow.notifications',
+      token,
+      status,
+      notificationType ?? '',
+      page,
+    ].join(':');
+    try {
+      final response = await apiClient.fetchNotifications(
+        token: token,
+        status: status,
+        notificationType: notificationType,
+        page: page,
+      );
+      await _cache.write(cacheKey, response);
+      return NotificationPage.fromJson(response);
+    } catch (_) {
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) return NotificationPage.fromJson(cached);
+      rethrow;
+    }
   }
 
   Future<NotificationUpdates> fetchUpdates({DateTime? since}) async {

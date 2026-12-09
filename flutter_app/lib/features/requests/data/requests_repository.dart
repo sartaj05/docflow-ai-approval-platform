@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/offline_json_cache.dart';
 import 'request_models.dart';
 import 'watch_models.dart';
 
@@ -7,6 +8,7 @@ class RequestsRepository {
 
   final ApiClient apiClient;
   final String token;
+  static final OfflineJsonCache _cache = OfflineJsonCache();
 
   Future<RequestPage> fetchRequests({
     int page = 1,
@@ -15,15 +17,29 @@ class RequestsRepository {
     String? priority,
     String? query,
   }) async {
-    final response = await apiClient.fetchRequests(
-      token: token,
+    final cacheKey = _cacheKey(
       page: page,
       status: status,
       category: category,
       priority: priority,
       query: query,
     );
-    return RequestPage.fromJson(response);
+    try {
+      final response = await apiClient.fetchRequests(
+        token: token,
+        page: page,
+        status: status,
+        category: category,
+        priority: priority,
+        query: query,
+      );
+      await _cache.write(cacheKey, response);
+      return RequestPage.fromJson(response);
+    } catch (_) {
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) return RequestPage.fromJson(cached);
+      rethrow;
+    }
   }
 
   Future<ApprovalRequestDetail> fetchRequest(int id) async {
@@ -158,5 +174,23 @@ class RequestsRepository {
       'department': departmentId,
       'workflow': workflowId,
     };
+  }
+
+  String _cacheKey({
+    required int page,
+    required String? status,
+    required String? category,
+    required String? priority,
+    required String? query,
+  }) {
+    return [
+      'docflow.requests',
+      token,
+      page,
+      status ?? '',
+      category ?? '',
+      priority ?? '',
+      query ?? '',
+    ].join(':');
   }
 }

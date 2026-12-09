@@ -37,6 +37,8 @@ dependencies:
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
   file_picker: ^13.5.0
+  firebase_core: ^4.13.0
+  firebase_messaging: ^16.5.0
 
 dev_dependencies:
   flutter_test:

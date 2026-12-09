@@ -13,9 +13,10 @@ import '../../requests/data/requests_repository.dart';
 import 'login_page.dart';
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key, required this.repository});
+  const AuthGate({super.key, required this.repository, this.initialDeepLink});
 
   final AuthRepository repository;
+  final Uri? initialDeepLink;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -41,6 +42,7 @@ class _AuthGateState extends State<AuthGate> {
     final session = _session;
     if (session != null) {
       return AppShell(
+        initialDeepLink: widget.initialDeepLink,
         displayName: session.profile.displayName,
         onLogout: _logout,
         requestsRepository: RequestsRepository(

@@ -61,7 +61,9 @@ void main() {
         }
         if (request.method == 'PATCH') {
           expect(request.url.path, '/api/v1/attachments/7/manual-correction/');
-          expect(jsonDecode(request.body), {'corrected_text': 'Corrected OCR'});
+          expect(jsonDecode((request as http.Request).body), {
+            'corrected_text': 'Corrected OCR',
+          });
           return http.Response(jsonEncode({'attachment_id': 7}), 200);
         }
         expect(request.method, 'POST');
@@ -69,7 +71,7 @@ void main() {
           return http.Response(jsonEncode({'queued': true}), 202);
         }
         expect(request.url.path, '/api/v1/ai-review/7/decision/');
-        expect(jsonDecode(request.body), {
+        expect(jsonDecode((request as http.Request).body), {
           'decision': 'approve',
           'note': 'Looks good',
         });

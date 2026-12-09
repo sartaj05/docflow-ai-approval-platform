@@ -11,6 +11,19 @@ class RequestPage {
   final String? previous;
   final List<ApprovalRequestSummary> results;
 
+  bool get hasNext => next != null;
+
+  int get nextPage => _pageFromUrl(next) ?? 2;
+
+  RequestPage append(RequestPage page) {
+    return RequestPage(
+      count: page.count,
+      next: page.next,
+      previous: previous,
+      results: [...results, ...page.results],
+    );
+  }
+
   factory RequestPage.fromJson(Map<String, dynamic> json) {
     final rawResults = json['results'];
     return RequestPage(
@@ -242,4 +255,9 @@ DateTime? _asDateTime(Object? value) {
 
 Map<String, dynamic> _asMap(Object? value) {
   return value is Map<String, dynamic> ? value : const {};
+}
+
+int? _pageFromUrl(String? value) {
+  if (value == null) return null;
+  return int.tryParse(Uri.parse(value).queryParameters['page'] ?? '');
 }

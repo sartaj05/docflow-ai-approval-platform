@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'features/auth/data/auth_repository.dart';
+import 'core/navigation/deep_link_router.dart';
 import 'features/admin/data/admin_repository.dart';
 import 'features/admin/presentation/admin_page.dart';
 import 'features/approvals/data/approvals_repository.dart';
 import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/documents/data/documents_repository.dart';
+import 'features/documents/presentation/document_manager_page.dart';
 import 'features/documents/presentation/documents_page.dart';
 import 'features/enterprise/data/enterprise_repository.dart';
 import 'features/enterprise/presentation/enterprise_page.dart';
@@ -34,6 +36,7 @@ class AppShell extends StatefulWidget {
     this.adminRepository,
     this.enterpriseRepository,
     this.currentUserProfile,
+    this.initialDeepLink,
     this.searchRepository,
   });
 
@@ -48,6 +51,7 @@ class AppShell extends StatefulWidget {
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
   final UserProfile? currentUserProfile;
+  final Uri? initialDeepLink;
   final SearchRepository? searchRepository;
 
   @override
@@ -56,6 +60,12 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openInitialDeepLink());
+  }
 
   List<_Destination> get _destinations => [
     const _Destination(
@@ -266,6 +276,41 @@ class _AppShellState extends State<AppShell> {
     setState(() => _selectedIndex = index);
   }
 
+  Future<void> _openInitialDeepLink() async {
+    final uri = widget.initialDeepLink;
+    final requestsRepository = widget.requestsRepository;
+    if (uri == null || requestsRepository == null || !mounted) return;
+    final target = DeepLinkTarget.parse(uri);
+    if (target == null) return;
+    final request = await requestsRepository.fetchRequest(target.requestId);
+    if (!mounted) return;
+    if (target.openDocuments && widget.documentsRepository != null) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => DocumentManagerPage(
+            repository: widget.documentsRepository!,
+            requestId: request.id,
+            requestNumber: request.requestNumber,
+            canUpload:
+                request.status == 'DRAFT' &&
+                request.createdById == widget.currentUserId,
+          ),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => RequestDetailPage(
+          repository: requestsRepository,
+          requestId: request.id,
+          requestNumber: request.requestNumber,
+          currentUserId: widget.currentUserId,
+        ),
+      ),
+    );
+  }
+
   List<_Destination> _destinationsForCurrentSession() {
     final destinations = _destinations;
     final reportsRepository = widget.reportsRepository;
@@ -328,7 +373,6 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
-    final notificationsRepository = widget.notificationsRepository;
     if (notificationsRepository != null) {
       final moreIndex = destinations.indexWhere(
         (destination) => destination.label == 'More',
