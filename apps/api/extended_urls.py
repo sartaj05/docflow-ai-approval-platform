@@ -22,6 +22,7 @@ from apps.api.version_list_view import AttachmentVersionListAPIView
 from apps.api.version_restore_view import AttachmentVersionRestoreAPIView
 from apps.api.document_metadata_view import DocumentMetadataView
 from apps.api.privacy_views import DocumentPrivacyScanView
+from apps.api.risk_assessment_view import RequestRiskAssessmentView
 
 
 urlpatterns = [
@@ -33,6 +34,7 @@ urlpatterns = [
     path("attachments/<int:attachment_pk>/reprocess-ai/", AttachmentAIReprocessAPIView.as_view(), name="api-attachment-ai-reprocess"),
     path("attachments/<int:attachment_pk>/metadata/", DocumentMetadataView.as_view(), name="api-attachment-metadata"),
     path("attachments/<int:attachment_pk>/privacy-scan/", DocumentPrivacyScanView.as_view(), name="api-attachment-privacy-scan"),
+    path("requests/<int:pk>/risk-assessment/", RequestRiskAssessmentView.as_view(), name="api-request-risk-assessment"),
     path("attachments/<int:attachment_pk>/ai-history/", AttachmentAIHistoryListAPIView.as_view(), name="api-attachment-ai-history"),
     path("attachments/<int:attachment_pk>/ai-history/<int:history_pk>/", AttachmentAIHistoryDetailAPIView.as_view(), name="api-attachment-ai-history-detail"),
     path("requests/<int:pk>/share-links/", RequestShareLinkListAPIView.as_view(), name="api-request-share-links"),

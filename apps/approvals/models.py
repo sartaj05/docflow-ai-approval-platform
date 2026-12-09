@@ -461,6 +461,34 @@ class DocumentRequest(models.Model):
         )
 
 
+class ApprovalRiskAssessment(models.Model):
+    request = models.OneToOneField(
+        DocumentRequest,
+        on_delete=models.CASCADE,
+        related_name="risk_assessment",
+    )
+    score = models.FloatField(default=0)
+    level = models.CharField(max_length=20, choices=RiskLevel.choices, default=RiskLevel.LOW)
+    factors = models.JSONField(default=list, blank=True)
+    rationale = models.TextField(blank=True)
+    recommended_action = models.CharField(max_length=40, default="STANDARD_REVIEW")
+    model_version = models.CharField(max_length=30, default="rules-v1")
+    assessed_at = models.DateTimeField(auto_now=True)
+    assessed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approval_risk_assessments",
+    )
+
+    class Meta:
+        ordering = ["-assessed_at"]
+
+    def __str__(self):
+        return f"{self.request.request_number} - {self.level}"
+
+
 class ApprovalStep(models.Model):
     request = models.ForeignKey(
         DocumentRequest,
