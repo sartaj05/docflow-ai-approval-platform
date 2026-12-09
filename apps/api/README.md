@@ -8,6 +8,8 @@ The API uses Django REST Framework and requires an authenticated user with an ac
 
 The OpenAPI 3 schema is available at GET /api/v1/schema/ or GET /api/v2/schema/. The version root lists the available resources and returns the `X-DocFlow-API-Version` response header.
 
+SCIM 2.0 provisioning is exposed under `/scim/v2/organizations/{organization_id}/`. Send an issued SCIM token as a Bearer token. Users and Groups support list, create, update, and deactivation operations; resources are always restricted to the token's organization.
+
 Authenticated API users are limited to 120 requests per minute. Token issue and rotation requests are limited to 5 per hour. OIDC clients start an authorization-code flow with GET /api/v1/auth/sso/{provider_id}/start/ and return to the registered SSO redirect URI after GET /api/v1/auth/sso/callback/ validates the state, nonce, issuer, audience, and ID-token signature.
 
 ## Endpoints
