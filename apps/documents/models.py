@@ -334,6 +334,26 @@ class DocumentAttachment(models.Model):
 
         ext = self.file_extension.replace(".", "")
         return ext.upper() if ext else "FILE"
+
+
+class DocumentMetadata(models.Model):
+    attachment = models.OneToOneField(
+        DocumentAttachment,
+        on_delete=models.CASCADE,
+        related_name="metadata",
+    )
+    document_type = models.CharField(max_length=80, blank=True)
+    confidence = models.FloatField(default=0)
+    fields = models.JSONField(default=dict, blank=True)
+    source = models.CharField(max_length=30, default="RULES")
+    needs_review = models.BooleanField(default=False)
+    extracted_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-extracted_at"]
+
+    def __str__(self):
+        return f"{self.attachment.original_filename} metadata"
     @property
     def current_version_number(self):
         latest_version = self.versions.order_by("-version_number").first()
