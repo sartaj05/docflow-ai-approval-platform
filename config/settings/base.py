@@ -562,11 +562,14 @@ LOGGING = {
             "format": "[{levelname}] {asctime} {name}: {message}",
             "style": "{",
         },
+        "json": {
+            "()": "apps.operations.logging.StructuredJsonFormatter",
+        },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "simple",
+            "formatter": "json",
         },
     },
     "loggers": {

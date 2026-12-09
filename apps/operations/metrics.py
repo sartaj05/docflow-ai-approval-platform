@@ -11,6 +11,11 @@ HTTP_REQUEST_LATENCY = Histogram(
     "HTTP request duration in seconds.",
     ["method", "path"],
 )
+HTTP_REQUEST_ERRORS = Counter(
+    "docflow_http_request_errors_total",
+    "Unhandled HTTP request errors recorded by DocFlow.",
+    ["method", "path", "exception"],
+)
 
 
 def metrics_payload():
