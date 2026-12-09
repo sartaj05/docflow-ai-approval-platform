@@ -2,6 +2,7 @@ from rest_framework.permissions import BasePermission
 
 from apps.accounts.models import OrganizationMembership, UserRole
 from apps.accounts.services.access_control import granted_request_ids
+from apps.accounts.services.policy_access import evaluate_access_policy
 from apps.approvals.models import ApprovalWorkflow, DocumentRequest
 from apps.departments.models import Department
 
@@ -146,4 +147,15 @@ def can_manage_request(user, document_request):
     return bool(
         document_request.created_by_id == user.id
         and document_request.status == "DRAFT"
+        and evaluate_access_policy(
+            user=user,
+            organization=document_request.organization,
+            resource_type="REQUEST",
+            action="write",
+            context={
+                "status": document_request.status,
+                "category": document_request.category,
+                "priority": document_request.priority,
+            },
+        )
     )

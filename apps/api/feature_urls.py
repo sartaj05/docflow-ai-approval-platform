@@ -65,6 +65,7 @@ from apps.api.service_account_views import ServiceAccountKeyView, ServiceAccount
 from apps.api.automation_views import AutomationExecutionView, AutomationRuleView
 from apps.api.evidence_pack_views import AttestationScheduleView, EvidencePackView
 from apps.api.workflow_builder_views import WorkflowPublishView, WorkflowRevisionView, WorkflowRollbackView
+from apps.api.policy_rule_views import AccessPolicyView
 
 
 urlpatterns = [
@@ -86,6 +87,7 @@ urlpatterns = [
     path("workflows/manage/<int:pk>/revisions/", WorkflowRevisionView.as_view(), name="workflow-revisions"),
     path("workflows/manage/<int:pk>/publish/", WorkflowPublishView.as_view(), name="workflow-publish"),
     path("workflows/manage/<int:pk>/rollback/", WorkflowRollbackView.as_view(), name="workflow-rollback"),
+    path("permissions/policies/", AccessPolicyView.as_view(), name="access-policies"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

@@ -452,6 +452,58 @@ class DelegatedAdminGrant(models.Model):
         )
 
 
+class AccessPolicy(models.Model):
+    class Effect(models.TextChoices):
+        ALLOW = "ALLOW", "Allow"
+        DENY = "DENY", "Deny"
+
+    class ResourceType(models.TextChoices):
+        REQUEST = "REQUEST", "Approval request"
+        DOCUMENT = "DOCUMENT", "Document"
+        WORKFLOW = "WORKFLOW", "Workflow"
+        REPORT = "REPORT", "Report"
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="access_policies",
+    )
+    name = models.CharField(max_length=150)
+    resource_type = models.CharField(max_length=20, choices=ResourceType.choices)
+    action = models.CharField(max_length=40, default="read")
+    effect = models.CharField(max_length=10, choices=Effect.choices, default=Effect.ALLOW)
+    role = models.CharField(max_length=30, blank=True)
+    conditions = models.JSONField(default=dict, blank=True)
+    starts_at = models.DateTimeField(blank=True, null=True)
+    expires_at = models.DateTimeField(blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_access_policies",
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="unique_access_policy_name",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "resource_type", "action", "is_active"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.effect})"
+
+
 class ServiceAccount(models.Model):
     organization = models.ForeignKey(
         "organizations.Organization",
