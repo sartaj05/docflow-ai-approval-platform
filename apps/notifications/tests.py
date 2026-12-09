@@ -1,8 +1,20 @@
+from django.conf import settings
 from django.test import TestCase
 
 from apps.accounts.models import User, UserRole
 from apps.notifications.models import Notification, NotificationType
 from apps.organizations.models import Organization
+
+
+class ScheduledTaskConfigurationTests(TestCase):
+    def test_sla_monitor_runs_every_five_minutes(self):
+        schedule = settings.CELERY_BEAT_SCHEDULE["run-sla-monitor"]
+
+        self.assertEqual(
+            schedule["task"],
+            "apps.notifications.tasks.run_sla_monitor_task",
+        )
+        self.assertEqual(schedule["schedule"].minute, set(range(0, 60, 5)))
 
 
 class NotificationCenterTests(TestCase):

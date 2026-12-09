@@ -368,6 +368,10 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_ENABLE_UTC = True
 CELERY_BEAT_SCHEDULE = {
+    "run-sla-monitor": {
+        "task": "apps.notifications.tasks.run_sla_monitor_task",
+        "schedule": crontab(minute="*/5"),
+    },
     "evaluate-operational-alerts": {
         "task": "apps.operations.tasks.evaluate_operational_alerts_task",
         "schedule": crontab(minute="*/5"),
