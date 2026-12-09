@@ -575,6 +575,111 @@ class ApiClient {
     return response;
   }
 
+  Future<Map<String, dynamic>> fetchAttachmentVersions({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/versions/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<http.Response> downloadAttachmentVersion({
+    required String token,
+    required int attachmentId,
+    required int versionId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/versions/$versionId/download/'),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>> restoreAttachmentVersion({
+    required String token,
+    required int attachmentId,
+    required int versionId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('attachments/$attachmentId/versions/$versionId/restore/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> correctAttachmentText({
+    required String token,
+    required int attachmentId,
+    required String correctedText,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('attachments/$attachmentId/manual-correction/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'corrected_text': correctedText}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> reprocessAttachmentAi({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('attachments/$attachmentId/reprocess-ai/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchAttachmentAiHistory({
+    required String token,
+    required int attachmentId,
+    int page = 1,
+  }) async {
+    final response = await _client.get(
+      _endpoint(
+        'attachments/$attachmentId/ai-history/',
+        queryParameters: {'page': '$page'},
+      ),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchAttachmentAiHistoryDetail({
+    required String token,
+    required int attachmentId,
+    required int historyId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/ai-history/$historyId/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> submitAiReviewDecision({
+    required String token,
+    required int attachmentId,
+    required String decision,
+    String note = '',
+  }) async {
+    final response = await _client.post(
+      _endpoint('ai-review/$attachmentId/decision/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'decision': decision, 'note': note}),
+    );
+    return _decodeMap(response);
+  }
+
   Future<void> revokeToken(String token) async {
     final response = await _client.delete(
       _endpoint('auth/token/'),

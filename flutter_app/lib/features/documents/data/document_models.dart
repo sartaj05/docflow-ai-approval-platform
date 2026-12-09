@@ -87,6 +87,151 @@ class DocumentAttachment {
   }
 }
 
+class DocumentVersion {
+  const DocumentVersion({
+    required this.id,
+    required this.versionNumber,
+    required this.filename,
+    required this.fileType,
+    required this.fileSize,
+    required this.extractedTextLength,
+    required this.riskLevel,
+    required this.aiProcessed,
+    required this.changeNote,
+    required this.changedBy,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int versionNumber;
+  final String filename;
+  final String fileType;
+  final int fileSize;
+  final int extractedTextLength;
+  final String? riskLevel;
+  final bool aiProcessed;
+  final String changeNote;
+  final String? changedBy;
+  final DateTime? createdAt;
+
+  factory DocumentVersion.fromJson(Map<String, dynamic> json) {
+    return DocumentVersion(
+      id: _asInt(json['id']),
+      versionNumber: _asInt(json['version_number']),
+      filename: _asString(json['filename']),
+      fileType: _asString(json['file_type']),
+      fileSize: _asInt(json['file_size']),
+      extractedTextLength: _asInt(json['extracted_text_length']),
+      riskLevel: _asNullableString(json['risk_level']),
+      aiProcessed: json['ai_processed'] == true,
+      changeNote: _asString(json['change_note']),
+      changedBy: _asNullableString(json['changed_by']),
+      createdAt: _asDateTime(json['created_at']),
+    );
+  }
+}
+
+class DocumentVersionHistory {
+  const DocumentVersionHistory({
+    required this.attachmentId,
+    required this.currentVersionNumber,
+    required this.versions,
+  });
+
+  final int attachmentId;
+  final int currentVersionNumber;
+  final List<DocumentVersion> versions;
+
+  factory DocumentVersionHistory.fromJson(Map<String, dynamic> json) {
+    final current = json['current'];
+    final rawVersions = json['versions'];
+    return DocumentVersionHistory(
+      attachmentId: _asInt(json['attachment_id']),
+      currentVersionNumber: current is Map<String, dynamic>
+          ? _asInt(current['version_number'])
+          : 0,
+      versions: rawVersions is List
+          ? rawVersions
+                .whereType<Map<String, dynamic>>()
+                .map(DocumentVersion.fromJson)
+                .toList(growable: false)
+          : const <DocumentVersion>[],
+    );
+  }
+}
+
+class AIProcessingRun {
+  const AIProcessingRun({
+    required this.id,
+    required this.versionId,
+    required this.success,
+    required this.sourceTextType,
+    required this.sourceTextLength,
+    required this.aiSummary,
+    required this.aiCategory,
+    required this.riskLevel,
+    required this.processingTimeMs,
+    required this.processedBy,
+    required this.createdAt,
+    required this.aiExtractedData,
+    required this.riskNotes,
+  });
+
+  final int id;
+  final int? versionId;
+  final bool success;
+  final String sourceTextType;
+  final int sourceTextLength;
+  final String aiSummary;
+  final String aiCategory;
+  final String? riskLevel;
+  final int processingTimeMs;
+  final String? processedBy;
+  final DateTime? createdAt;
+  final Map<String, dynamic> aiExtractedData;
+  final String riskNotes;
+
+  factory AIProcessingRun.fromJson(Map<String, dynamic> json) {
+    return AIProcessingRun(
+      id: _asInt(json['id']),
+      versionId: _asNullableInt(json['version_id']),
+      success: json['success'] == true,
+      sourceTextType: _asString(json['source_text_type']),
+      sourceTextLength: _asInt(json['source_text_length']),
+      aiSummary: _asString(json['ai_summary']),
+      aiCategory: _asString(json['ai_category']),
+      riskLevel: _asNullableString(json['risk_level']),
+      processingTimeMs: _asInt(json['processing_time_ms']),
+      processedBy: _asNullableString(json['processed_by']),
+      createdAt: _asDateTime(json['created_at']),
+      aiExtractedData: json['ai_extracted_data'] is Map<String, dynamic>
+          ? json['ai_extracted_data'] as Map<String, dynamic>
+          : const <String, dynamic>{},
+      riskNotes: _asString(json['risk_notes']),
+    );
+  }
+}
+
+class AIProcessingHistoryPage {
+  const AIProcessingHistoryPage({required this.count, required this.results});
+
+  final int count;
+  final List<AIProcessingRun> results;
+
+  factory AIProcessingHistoryPage.fromJson(Map<String, dynamic> json) {
+    final rawResults = json['results'];
+    return AIProcessingHistoryPage(
+      count: _asInt(json['count']),
+      results: rawResults is List
+          ? rawResults
+                .whereType<Map<String, dynamic>>()
+                .map(AIProcessingRun.fromJson)
+                .toList(growable: false)
+          : const <AIProcessingRun>[],
+    );
+  }
+}
+
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
 
 int? _asNullableInt(Object? value) {

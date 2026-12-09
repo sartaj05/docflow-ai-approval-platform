@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../data/document_models.dart';
 import '../data/documents_repository.dart';
+import 'document_history_dialog.dart';
 
 class DocumentManagerPage extends StatefulWidget {
   const DocumentManagerPage({
@@ -80,7 +81,14 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
                           for (final attachment in attachments) ...[
                             _AttachmentCard(
                               attachment: attachment,
+                              canEdit: widget.canUpload,
                               onDownload: () => _download(attachment),
+                              onHistory: () => _openHistory(attachment),
+                              onCorrect: () => _correctText(attachment),
+                              onReprocess: () => _reprocessAi(attachment),
+                              onReview: attachment.aiReviewStatus == 'PENDING'
+                                  ? () => _reviewAi(attachment)
+                                  : null,
                             ),
                             const SizedBox(height: 12),
                           ],
@@ -162,6 +170,68 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
     }
   }
 
+  Future<void> _openHistory(DocumentAttachment attachment) async {
+    final restored = await showDialog<bool>(
+      context: context,
+      builder: (_) => DocumentHistoryDialog(
+        repository: widget.repository,
+        attachment: attachment,
+        canRestore: widget.canUpload,
+      ),
+    );
+    if (restored == true && mounted) _reload();
+  }
+
+  Future<void> _correctText(DocumentAttachment attachment) async {
+    final correctedText = await showDialog<String>(
+      context: context,
+      builder: (_) => _CorrectionDialog(),
+    );
+    if (correctedText == null || correctedText.trim().isEmpty) return;
+    try {
+      await widget.repository.correctText(
+        attachmentId: attachment.id,
+        correctedText: correctedText,
+      );
+      if (!mounted) return;
+      _reload();
+      _showMessage('OCR text corrected.');
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _reprocessAi(DocumentAttachment attachment) async {
+    try {
+      await widget.repository.reprocessAi(attachment.id);
+      if (!mounted) return;
+      _reload();
+      _showMessage('AI reprocessing queued.');
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _reviewAi(DocumentAttachment attachment) async {
+    final decision = await showDialog<_AiReviewDecision>(
+      context: context,
+      builder: (_) => const _AiReviewDialog(),
+    );
+    if (decision == null) return;
+    try {
+      await widget.repository.reviewAi(
+        attachmentId: attachment.id,
+        decision: decision.value,
+        note: decision.note,
+      );
+      if (!mounted) return;
+      _reload();
+      _showMessage('AI review decision saved.');
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -234,10 +304,23 @@ class _DocumentHeader extends StatelessWidget {
 }
 
 class _AttachmentCard extends StatelessWidget {
-  const _AttachmentCard({required this.attachment, required this.onDownload});
+  const _AttachmentCard({
+    required this.attachment,
+    required this.canEdit,
+    required this.onDownload,
+    required this.onHistory,
+    required this.onCorrect,
+    required this.onReprocess,
+    required this.onReview,
+  });
 
   final DocumentAttachment attachment;
+  final bool canEdit;
   final VoidCallback onDownload;
+  final VoidCallback onHistory;
+  final VoidCallback onCorrect;
+  final VoidCallback onReprocess;
+  final VoidCallback? onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -282,9 +365,41 @@ class _AttachmentCard extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Secure download',
-                  onPressed: onDownload,
+                  onPressed: attachment.virusScanStatus == 'CLEAN'
+                      ? onDownload
+                      : null,
                   icon: const Icon(Icons.download_outlined),
                 ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onHistory,
+                  icon: const Icon(Icons.history_outlined),
+                  label: const Text('History'),
+                ),
+                if (canEdit)
+                  OutlinedButton.icon(
+                    onPressed: onCorrect,
+                    icon: const Icon(Icons.edit_note_outlined),
+                    label: const Text('Correct OCR'),
+                  ),
+                if (canEdit)
+                  OutlinedButton.icon(
+                    onPressed: onReprocess,
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: const Text('Reprocess AI'),
+                  ),
+                if (onReview != null)
+                  FilledButton.tonalIcon(
+                    onPressed: onReview,
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: const Text('Review AI'),
+                  ),
               ],
             ),
             const SizedBox(height: 14),
@@ -330,6 +445,115 @@ class _AttachmentCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CorrectionDialog extends StatefulWidget {
+  @override
+  State<_CorrectionDialog> createState() => _CorrectionDialogState();
+}
+
+class _CorrectionDialogState extends State<_CorrectionDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Correct extracted text'),
+      content: SizedBox(
+        width: 600,
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          minLines: 8,
+          maxLines: 16,
+          decoration: const InputDecoration(
+            hintText: 'Paste or type the corrected OCR text',
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Save correction'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AiReviewDecision {
+  const _AiReviewDecision({required this.value, required this.note});
+
+  final String value;
+  final String note;
+}
+
+class _AiReviewDialog extends StatefulWidget {
+  const _AiReviewDialog();
+
+  @override
+  State<_AiReviewDialog> createState() => _AiReviewDialogState();
+}
+
+class _AiReviewDialogState extends State<_AiReviewDialog> {
+  final _noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Review AI result'),
+      content: TextField(
+        controller: _noteController,
+        minLines: 3,
+        maxLines: 6,
+        decoration: const InputDecoration(
+          labelText: 'Review note (optional)',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(
+            _AiReviewDecision(
+              value: 'reject',
+              note: _noteController.text.trim(),
+            ),
+          ),
+          child: const Text('Reject'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            _AiReviewDecision(
+              value: 'approve',
+              note: _noteController.text.trim(),
+            ),
+          ),
+          child: const Text('Approve'),
+        ),
+      ],
     );
   }
 }

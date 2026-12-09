@@ -45,4 +45,86 @@ class DocumentsRepository {
       attachmentId: attachmentId,
     );
   }
+
+  Future<DocumentVersionHistory> fetchVersions(int attachmentId) async {
+    final response = await apiClient.fetchAttachmentVersions(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DocumentVersionHistory.fromJson(response);
+  }
+
+  Future<http.Response> downloadVersion({
+    required int attachmentId,
+    required int versionId,
+  }) {
+    return apiClient.downloadAttachmentVersion(
+      token: token,
+      attachmentId: attachmentId,
+      versionId: versionId,
+    );
+  }
+
+  Future<Map<String, dynamic>> restoreVersion({
+    required int attachmentId,
+    required int versionId,
+  }) {
+    return apiClient.restoreAttachmentVersion(
+      token: token,
+      attachmentId: attachmentId,
+      versionId: versionId,
+    );
+  }
+
+  Future<void> correctText({
+    required int attachmentId,
+    required String correctedText,
+  }) async {
+    await apiClient.correctAttachmentText(
+      token: token,
+      attachmentId: attachmentId,
+      correctedText: correctedText,
+    );
+  }
+
+  Future<Map<String, dynamic>> reprocessAi(int attachmentId) {
+    return apiClient.reprocessAttachmentAi(
+      token: token,
+      attachmentId: attachmentId,
+    );
+  }
+
+  Future<AIProcessingHistoryPage> fetchAiHistory(int attachmentId) async {
+    final response = await apiClient.fetchAttachmentAiHistory(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return AIProcessingHistoryPage.fromJson(response);
+  }
+
+  Future<AIProcessingRun> fetchAiHistoryDetail({
+    required int attachmentId,
+    required int historyId,
+  }) async {
+    final response = await apiClient.fetchAttachmentAiHistoryDetail(
+      token: token,
+      attachmentId: attachmentId,
+      historyId: historyId,
+    );
+    return AIProcessingRun.fromJson(response);
+  }
+
+  Future<DocumentAttachment> reviewAi({
+    required int attachmentId,
+    required String decision,
+    String note = '',
+  }) async {
+    final response = await apiClient.submitAiReviewDecision(
+      token: token,
+      attachmentId: attachmentId,
+      decision: decision,
+      note: note,
+    );
+    return DocumentAttachment.fromJson(response);
+  }
 }
