@@ -249,6 +249,22 @@ class _AppShellState extends State<AppShell> {
 
   List<_Destination> _destinationsForCurrentSession() {
     final destinations = _destinations;
+    final reportsRepository = widget.reportsRepository;
+    final notificationsRepository = widget.notificationsRepository;
+    if (reportsRepository != null || notificationsRepository != null) {
+      final dashboardIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Dashboard',
+      );
+      destinations[dashboardIndex] = _Destination(
+        label: 'Dashboard',
+        icon: Icons.dashboard_outlined,
+        selectedIcon: Icons.dashboard,
+        page: DashboardPage(
+          reportsRepository: reportsRepository,
+          notificationsRepository: notificationsRepository,
+        ),
+      );
+    }
     final repository = widget.requestsRepository;
     if (repository != null) {
       final requestIndex = destinations.indexWhere(
@@ -305,7 +321,6 @@ class _AppShellState extends State<AppShell> {
         page: NotificationsPage(repository: notificationsRepository),
       );
     }
-    final reportsRepository = widget.reportsRepository;
     if (reportsRepository != null) {
       final reportsIndex = destinations.indexWhere(
         (destination) => destination.label == 'Reports',
