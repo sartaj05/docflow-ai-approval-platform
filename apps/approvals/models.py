@@ -631,6 +631,17 @@ class ApprovalStep(models.Model):
         delta = self.due_at - timezone.now()
         return round(delta.total_seconds() / 3600, 2)
 
+    @property
+    def overdue_hours(self):
+        if not self.due_at:
+            return 0
+
+        if timezone.now() <= self.due_at:
+            return 0
+
+        delta = timezone.now() - self.due_at
+        return round(delta.total_seconds() / 3600, 2)
+
 
 class ApprovalReassignment(models.Model):
     step = models.ForeignKey(
@@ -661,18 +672,6 @@ class ApprovalReassignment(models.Model):
             models.Index(fields=["step", "created_at"]),
             models.Index(fields=["to_user", "created_at"]),
         ]
-
-    @property
-    def overdue_hours(self):
-        if not self.due_at:
-            return 0
-
-        if timezone.now() <= self.due_at:
-            return 0
-
-        delta = timezone.now() - self.due_at
-        return round(delta.total_seconds() / 3600, 2)
-
 
 class ApprovalAction(models.Model):
     request = models.ForeignKey(
