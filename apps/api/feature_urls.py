@@ -59,6 +59,7 @@ from apps.api.chat_notification_views import ChatNotificationChannelView, ChatNo
 from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView
 from apps.api.organization_views import OrganizationMembershipView
 from apps.api.ai_governance_views import AIEvaluationRunView, AIModelConfigView, AIPromptTemplateView
+from apps.api.signature_provider_views import SignatureProviderConfigView, SignatureProviderEnvelopeView
 
 
 urlpatterns = [
@@ -66,6 +67,8 @@ urlpatterns = [
     path("ai-governance/prompts/", AIPromptTemplateView.as_view(), name="ai-governance-prompts"),
     path("ai-governance/models/", AIModelConfigView.as_view(), name="ai-governance-models"),
     path("ai-governance/evaluations/", AIEvaluationRunView.as_view(), name="ai-governance-evaluations"),
+    path("signatures/providers/", SignatureProviderConfigView.as_view(), name="signature-provider-configs"),
+    path("requests/<int:pk>/signature/provider/", SignatureProviderEnvelopeView.as_view(), name="signature-provider-envelope"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

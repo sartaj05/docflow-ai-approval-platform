@@ -10,6 +10,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from apps.integrations.crypto import decrypt_secret, encrypt_secret
 class RequestShareLink(models.Model):
     document_request = models.ForeignKey(
         "approvals.DocumentRequest",
@@ -282,6 +283,86 @@ class ElectronicSignatureRequest(models.Model):
 
     def __str__(self):
         return f"{self.document_request.request_number} - {self.get_status_display()}"
+
+
+class SignatureProviderConfig(models.Model):
+    class Provider(models.TextChoices):
+        DOCUSIGN = "DOCUSIGN", "DocuSign"
+        ADOBE_SIGN = "ADOBE_SIGN", "Adobe Sign"
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="signature_provider_configs",
+    )
+    provider = models.CharField(max_length=20, choices=Provider.choices)
+    name = models.CharField(max_length=120)
+    api_base_url = models.URLField(max_length=500)
+    account_id = models.CharField(max_length=255, blank=True)
+    access_token = models.CharField(max_length=1000)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_signature_provider_configs",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["provider", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "provider", "name"],
+                name="unique_signature_provider_config",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.access_token = encrypt_secret(self.access_token)
+        super().save(*args, **kwargs)
+
+    def get_access_token(self):
+        return decrypt_secret(self.access_token)
+
+
+class ExternalSignatureEnvelope(models.Model):
+    class Status(models.TextChoices):
+        CREATED = "CREATED", "Created"
+        SENT = "SENT", "Sent"
+        SIGNED = "SIGNED", "Signed"
+        DECLINED = "DECLINED", "Declined"
+        EXPIRED = "EXPIRED", "Expired"
+        FAILED = "FAILED", "Failed"
+
+    signature_request = models.OneToOneField(
+        ElectronicSignatureRequest,
+        on_delete=models.CASCADE,
+        related_name="external_envelope",
+    )
+    provider_config = models.ForeignKey(
+        SignatureProviderConfig,
+        on_delete=models.PROTECT,
+        related_name="envelopes",
+    )
+    external_id = models.CharField(max_length=255, blank=True, db_index=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.CREATED)
+    signing_url = models.URLField(max_length=1000, blank=True)
+    last_error = models.TextField(blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    signed_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["provider_config", "status"]),
+            models.Index(fields=["external_id"]),
+        ]
 
 
 class ScheduledReport(models.Model):
