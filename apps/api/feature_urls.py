@@ -63,6 +63,7 @@ from apps.api.signature_provider_views import SignatureProviderConfigView, Signa
 from apps.api.billing_views import BillingPlanView, BillingSubscriptionView, BillingUsageView
 from apps.api.service_account_views import ServiceAccountKeyView, ServiceAccountView
 from apps.api.automation_views import AutomationExecutionView, AutomationRuleView
+from apps.api.evidence_pack_views import AttestationScheduleView, EvidencePackView
 
 
 urlpatterns = [
@@ -79,6 +80,8 @@ urlpatterns = [
     path("service-accounts/<int:account_pk>/keys/", ServiceAccountKeyView.as_view(), name="service-account-keys"),
     path("automation/rules/", AutomationRuleView.as_view(), name="automation-rules"),
     path("automation/executions/", AutomationExecutionView.as_view(), name="automation-executions"),
+    path("compliance/evidence-packs/", EvidencePackView.as_view(), name="compliance-evidence-packs"),
+    path("compliance/attestations/", AttestationScheduleView.as_view(), name="compliance-attestation-schedules"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

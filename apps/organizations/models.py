@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -314,4 +315,82 @@ class UsageLedger(models.Model):
         ]
         indexes = [
             models.Index(fields=["organization", "metric", "period_start"]),
+        ]
+
+
+class ComplianceEvidencePack(models.Model):
+    class Status(models.TextChoices):
+        GENERATED = "GENERATED", "Generated"
+        FAILED = "FAILED", "Failed"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="compliance_evidence_packs",
+    )
+    name = models.CharField(max_length=180)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.GENERATED)
+    evidence = models.JSONField(default=dict, blank=True)
+    checksum = models.CharField(max_length=64, blank=True, db_index=True)
+    generated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="generated_compliance_evidence_packs",
+        null=True,
+        blank=True,
+    )
+    generated_at = models.DateTimeField(null=True, blank=True)
+    error_message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "period_start", "period_end"]),
+            models.Index(fields=["organization", "status"]),
+        ]
+
+
+class ComplianceAttestationSchedule(models.Model):
+    class Cadence(models.TextChoices):
+        WEEKLY = "WEEKLY", "Weekly"
+        MONTHLY = "MONTHLY", "Monthly"
+        QUARTERLY = "QUARTERLY", "Quarterly"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="compliance_attestation_schedules",
+    )
+    name = models.CharField(max_length=180)
+    cadence = models.CharField(max_length=20, choices=Cadence.choices, default=Cadence.MONTHLY)
+    recipient_emails = models.JSONField(default=list, blank=True)
+    next_run_at = models.DateTimeField(default=timezone.now)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_status = models.CharField(max_length=20, blank=True)
+    last_error = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_compliance_attestation_schedules",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["next_run_at", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="unique_compliance_attestation_schedule",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["is_active", "next_run_at"]),
+            models.Index(fields=["organization", "is_active"]),
         ]

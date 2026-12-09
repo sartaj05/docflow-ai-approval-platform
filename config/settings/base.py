@@ -382,6 +382,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.notifications.tasks.run_approval_reassignment_task",
         "schedule": crontab(minute="*/5"),
     },
+    "run-compliance-attestations": {
+        "task": "apps.organizations.tasks.run_compliance_attestation_task",
+        "schedule": crontab(hour=2, minute=30),
+    },
     "evaluate-operational-alerts": {
         "task": "apps.operations.tasks.evaluate_operational_alerts_task",
         "schedule": crontab(minute="*/5"),
