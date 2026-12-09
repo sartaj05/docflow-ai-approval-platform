@@ -26,6 +26,12 @@ from apps.documents.models import (
 )
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.file_helpers import get_file_type
+from apps.documents.services.document_security import (
+    download_restriction_reason,
+    security_headers,
+    watermark_text,
+    watermarked_file,
+)
 from apps.documents.tasks import queue_ai_reprocessing, queue_document_processing
 from apps.documents.services.versioning import (
     replace_attachment_file,
@@ -389,10 +395,9 @@ def attachment_download(request, pk):
 
     if not attachment.file:
         raise Http404("The requested document is not available.")
-    if attachment.virus_scan_status != VirusScanStatus.CLEAN:
-        raise Http404(
-            "The requested document is unavailable until virus scanning completes."
-        )
+    restriction = download_restriction_reason(request.user, attachment)
+    if restriction:
+        raise Http404(restriction)
 
     create_audit_log(
         request=request,
@@ -406,12 +411,17 @@ def attachment_download(request, pk):
 
     filename = os.path.basename(attachment.original_filename)
     content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    return FileResponse(
-        attachment.file.open("rb"),
+    label = watermark_text(request.user, attachment)
+    stream, watermarked = watermarked_file(attachment.file.open("rb"), label)
+    response = FileResponse(
+        stream,
         as_attachment=True,
         filename=filename,
         content_type=content_type,
     )
+    for key, value in security_headers(label, watermarked).items():
+        response[key] = value
+    return response
 
 
 @login_required

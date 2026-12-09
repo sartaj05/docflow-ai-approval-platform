@@ -11,6 +11,12 @@ from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.models import DocumentAttachmentVersion
 from apps.documents.models import VirusScanStatus
+from apps.documents.services.document_security import (
+    download_restriction_reason,
+    security_headers,
+    watermark_text,
+    watermarked_file,
+)
 
 
 class AttachmentVersionDownloadAPIView(APIView):
@@ -27,13 +33,15 @@ class AttachmentVersionDownloadAPIView(APIView):
         ).first()
         if not version or not version.file:
             return Response({"detail": "Version file not found."}, status=404)
+        restriction = download_restriction_reason(request.user, attachment)
         if version.virus_scan_status != VirusScanStatus.CLEAN:
+            restriction = (
+                "This document version is unavailable until virus scanning completes successfully."
+            )
+        if restriction:
             return Response(
                 {
-                    "detail": (
-                        "This document version is unavailable until virus "
-                        "scanning completes successfully."
-                    ),
+                    "detail": restriction,
                     "virus_scan_status": version.virus_scan_status,
                 },
                 status=423,
@@ -47,8 +55,13 @@ class AttachmentVersionDownloadAPIView(APIView):
             message=f"Historical document version {version.version_number} downloaded through the API.",
             extra_data={"attachment_id": attachment.pk, "request_id": attachment.request_id},
         )
-        return FileResponse(
-            version.file.open("rb"),
+        label = watermark_text(request.user, attachment)
+        stream, watermarked = watermarked_file(version.file.open("rb"), label)
+        response = FileResponse(
+            stream,
             as_attachment=True,
             filename=os.path.basename(version.original_filename),
         )
+        for key, value in security_headers(label, watermarked).items():
+            response[key] = value
+        return response

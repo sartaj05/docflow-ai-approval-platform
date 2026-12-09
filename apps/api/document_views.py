@@ -24,6 +24,12 @@ from apps.documents.models import (
     validate_document_file_for_organization,
 )
 from apps.documents.tasks import queue_document_processing
+from apps.documents.services.document_security import (
+    download_restriction_reason,
+    security_headers,
+    watermark_text,
+    watermarked_file,
+)
 
 
 class AttachmentUploadInputSerializer(serializers.Serializer):
@@ -307,13 +313,11 @@ class AttachmentDownloadView(APIView):
         )
         if not attachment or not scoped_requests(request.user).filter(pk=attachment.request_id).exists():
             return Response({"detail": "Not found."}, status=404)
-        if attachment.virus_scan_status != VirusScanStatus.CLEAN:
+        restriction = download_restriction_reason(request.user, attachment)
+        if restriction:
             return Response(
                 {
-                    "detail": (
-                        "This document is unavailable until virus scanning "
-                        "completes successfully."
-                    ),
+                    "detail": restriction,
                     "virus_scan_status": attachment.virus_scan_status,
                 },
                 status=423,
@@ -329,8 +333,13 @@ class AttachmentDownloadView(APIView):
             extra_data={"request_id": attachment.request_id},
         )
         filename = os.path.basename(attachment.original_filename)
-        return FileResponse(
-            attachment.file.open("rb"),
+        label = watermark_text(request.user, attachment)
+        stream, watermarked = watermarked_file(attachment.file.open("rb"), label)
+        response = FileResponse(
+            stream,
             as_attachment=True,
             filename=filename,
         )
+        for key, value in security_headers(label, watermarked).items():
+            response[key] = value
+        return response

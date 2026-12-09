@@ -382,6 +382,60 @@ class DocumentPrivacyScan(models.Model):
         return f"Privacy scan for {self.attachment.original_filename}"
 
 
+class DocumentDLPScan(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        COMPLETED = "COMPLETED", "Completed"
+        FAILED = "FAILED", "Failed"
+
+    attachment = models.OneToOneField(
+        DocumentAttachment,
+        on_delete=models.CASCADE,
+        related_name="dlp_scan",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    rules = models.JSONField(default=list, blank=True)
+    findings = models.JSONField(default=list, blank=True)
+    finding_count = models.PositiveIntegerField(default=0)
+    scanned_at = models.DateTimeField(auto_now=True)
+    scanned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="document_dlp_scans",
+    )
+    error_message = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-scanned_at"]
+
+    def __str__(self):
+        return f"DLP scan for {self.attachment.original_filename}"
+
+
+class DocumentSecurityPolicy(models.Model):
+    organization = models.OneToOneField(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="document_security_policy",
+    )
+    watermark_enabled = models.BooleanField(default=True)
+    watermark_text = models.CharField(
+        max_length=255,
+        blank=True,
+        default="{organization} | {user} | {filename}",
+        help_text="Supports {organization}, {user}, and {filename} placeholders.",
+    )
+    require_dlp_scan = models.BooleanField(default=False)
+    block_download_on_dlp = models.BooleanField(default=True)
+    allowed_download_roles = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Document security for {self.organization}"
+
+
 class DocumentDuplicateMatch(models.Model):
     class MatchType(models.TextChoices):
         EXACT = "EXACT", "Exact content"
