@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
+import '../storage/offline_sync_queue.dart';
 
 class ApiException implements Exception {
   const ApiException({required this.statusCode, required this.message});
@@ -155,6 +156,21 @@ class ApiClient {
       headers: _jsonTokenHeaders(token),
       body: jsonEncode(payload),
     );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> replayOfflineMutation({
+    required String token,
+    required OfflineMutation mutation,
+  }) async {
+    final uri = _endpoint(mutation.endpoint);
+    final headers = _jsonTokenHeaders(token);
+    final body = jsonEncode(mutation.payload);
+    final response = switch (mutation.method.toUpperCase()) {
+      'POST' => await _client.post(uri, headers: headers, body: body),
+      'PUT' => await _client.put(uri, headers: headers, body: body),
+      _ => await _client.patch(uri, headers: headers, body: body),
+    };
     return _decodeMap(response);
   }
 

@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/offline_json_cache.dart';
+import '../../../core/storage/offline_sync_queue.dart';
 import 'request_models.dart';
 import 'watch_models.dart';
 
@@ -9,6 +10,30 @@ class RequestsRepository {
   final ApiClient apiClient;
   final String token;
   static final OfflineJsonCache _cache = OfflineJsonCache();
+  static final OfflineSyncQueue _syncQueue = OfflineSyncQueue();
+
+  Future<List<OfflineMutation>> pendingSyncMutations() => _syncQueue.pending();
+
+  Future<OfflineSyncSummary> syncPendingMutations() {
+    return _syncQueue.flush(
+      (mutation) => apiClient.replayOfflineMutation(
+        token: token,
+        mutation: mutation,
+      ),
+    );
+  }
+
+  Future<OfflineMutation?> resolveSyncConflict(
+    String id, {
+    required String strategy,
+    Map<String, dynamic>? manualPayload,
+  }) {
+    return _syncQueue.resolveConflict(
+      id,
+      strategy: strategy,
+      manualPayload: manualPayload,
+    );
+  }
 
   Future<RequestPage> fetchRequests({
     int page = 1,
@@ -70,18 +95,29 @@ class RequestsRepository {
     int? departmentId,
     int? workflowId,
   }) async {
-    final response = await apiClient.createRequest(
-      token: token,
-      payload: _writePayload(
-        title: title,
-        category: category,
-        priority: priority,
-        description: description,
-        departmentId: departmentId,
-        workflowId: workflowId,
-      ),
+    final payload = _writePayload(
+      title: title,
+      category: category,
+      priority: priority,
+      description: description,
+      departmentId: departmentId,
+      workflowId: workflowId,
     );
-    return ApprovalRequestDetail.fromJson(response);
+    try {
+      final response = await apiClient.createRequest(
+        token: token,
+        payload: payload,
+      );
+      return ApprovalRequestDetail.fromJson(response);
+    } catch (error) {
+      await _queueIfRetryable(
+        error,
+        method: 'POST',
+        endpoint: 'requests/',
+        payload: payload,
+      );
+      rethrow;
+    }
   }
 
   Future<ApprovalRequestDetail> updateRequest({
@@ -93,29 +129,60 @@ class RequestsRepository {
     int? departmentId,
     int? workflowId,
   }) async {
-    final response = await apiClient.updateRequest(
-      token: token,
-      id: id,
-      payload: _writePayload(
-        title: title,
-        category: category,
-        priority: priority,
-        description: description,
-        departmentId: departmentId,
-        workflowId: workflowId,
-      ),
+    final payload = _writePayload(
+      title: title,
+      category: category,
+      priority: priority,
+      description: description,
+      departmentId: departmentId,
+      workflowId: workflowId,
     );
-    return ApprovalRequestDetail.fromJson(response);
+    try {
+      final response = await apiClient.updateRequest(
+        token: token,
+        id: id,
+        payload: payload,
+      );
+      return ApprovalRequestDetail.fromJson(response);
+    } catch (error) {
+      await _queueIfRetryable(
+        error,
+        method: 'PATCH',
+        endpoint: 'requests/$id/',
+        payload: payload,
+      );
+      rethrow;
+    }
   }
 
   Future<ApprovalRequestDetail> submitRequest(int id) async {
-    final response = await apiClient.submitRequest(token: token, id: id);
-    return ApprovalRequestDetail.fromJson(response);
+    try {
+      final response = await apiClient.submitRequest(token: token, id: id);
+      return ApprovalRequestDetail.fromJson(response);
+    } catch (error) {
+      await _queueIfRetryable(
+        error,
+        method: 'POST',
+        endpoint: 'requests/$id/submit/',
+        payload: const {},
+      );
+      rethrow;
+    }
   }
 
   Future<ApprovalRequestDetail> cancelRequest(int id) async {
-    final response = await apiClient.cancelRequest(token: token, id: id);
-    return ApprovalRequestDetail.fromJson(response);
+    try {
+      final response = await apiClient.cancelRequest(token: token, id: id);
+      return ApprovalRequestDetail.fromJson(response);
+    } catch (error) {
+      await _queueIfRetryable(
+        error,
+        method: 'POST',
+        endpoint: 'requests/$id/cancel/',
+        payload: const {},
+      );
+      rethrow;
+    }
   }
 
   Future<WatchState> setWatching({
@@ -192,5 +259,25 @@ class RequestsRepository {
       priority ?? '',
       query ?? '',
     ].join(':');
+  }
+
+  Future<void> _queueIfRetryable(
+    Object error, {
+    required String method,
+    required String endpoint,
+    required Map<String, dynamic> payload,
+  }) async {
+    if (error is ApiException &&
+        error.statusCode >= 200 &&
+        error.statusCode < 500 &&
+        error.statusCode != 408 &&
+        error.statusCode != 429) {
+      return;
+    }
+    await _syncQueue.enqueue(
+      method: method,
+      endpoint: endpoint,
+      payload: payload,
+    );
   }
 }
