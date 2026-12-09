@@ -1,12 +1,63 @@
 import json
+import ipaddress
 import logging
+import socket
 from functools import partial
+from urllib.parse import urlparse
 
 from django.db import transaction
 
 from apps.integrations.models import WebhookDelivery, WebhookEndpoint
 
 logger = logging.getLogger(__name__)
+
+
+def validate_webhook_url(url, *, resolve=False):
+    """Reject webhook destinations that could target local infrastructure."""
+
+    parsed = urlparse(str(url).strip())
+    if parsed.scheme not in {"http", "https"}:
+        raise ValueError("Webhook URLs must use http or https.")
+    if not parsed.hostname:
+        raise ValueError("Webhook URL must include a hostname.")
+    if parsed.username or parsed.password:
+        raise ValueError("Webhook URLs must not contain embedded credentials.")
+
+    hostname = parsed.hostname.rstrip(".").lower()
+    local_names = {"localhost", "localhost.localdomain", "ip6-localhost"}
+    if hostname in local_names or hostname.endswith((".localhost", ".local")):
+        raise ValueError("Webhook URLs may not target local hostnames.")
+
+    addresses = set()
+    try:
+        addresses.add(str(ipaddress.ip_address(hostname)))
+    except ValueError:
+        if resolve:
+            try:
+                addresses.update(
+                    str(item[4][0])
+                    for item in socket.getaddrinfo(
+                        hostname,
+                        parsed.port or (443 if parsed.scheme == "https" else 80),
+                        type=socket.SOCK_STREAM,
+                    )
+                )
+            except socket.gaierror as exc:
+                raise ValueError("Webhook hostname could not be resolved.") from exc
+
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if (
+            ip.is_loopback
+            or ip.is_private
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        ):
+            raise ValueError("Webhook URLs may not target private or local addresses.")
+
+    return parsed
 
 
 def build_webhook_payload(document_request, event_type, actor=None, approval_step=None):

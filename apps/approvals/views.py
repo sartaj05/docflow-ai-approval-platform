@@ -933,6 +933,12 @@ def request_cancel(request, pk):
         object_id=document_request.pk,
     )
 
+    queue_webhook_event(
+        document_request,
+        WebhookEvent.REQUEST_CANCELLED,
+        actor=request.user,
+    )
+
     messages.success(request, "Approval request cancelled successfully.")
     return redirect("approvals:request_detail", pk=document_request.pk)
 

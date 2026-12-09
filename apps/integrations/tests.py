@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from apps.approvals.models import DocumentRequest, RequestStatus
 from apps.integrations.models import (
+    WebhookDelivery,
     WebhookDeliveryStatus,
     WebhookEndpoint,
     WebhookEvent,
@@ -12,6 +13,7 @@ from apps.integrations.crypto import ENCRYPTED_SECRET_PREFIX
 from apps.integrations.services.webhook_service import (
     build_webhook_payload,
     queue_webhook_event,
+    validate_webhook_url,
 )
 from apps.integrations.tasks import deliver_webhook_task
 from apps.organizations.models import Organization
@@ -57,7 +59,8 @@ class WebhookDeliveryTests(TestCase):
         )
 
     @patch("apps.integrations.tasks.requests.post")
-    def test_delivery_is_signed_and_marked_sent(self, post):
+    @patch("apps.integrations.tasks.validate_webhook_url")
+    def test_delivery_is_signed_and_marked_sent(self, validate_url, post):
         post.return_value = Mock(status_code=200, text="ok")
         delivery = queue_webhook_event(
             self.document_request,
@@ -69,5 +72,50 @@ class WebhookDeliveryTests(TestCase):
 
         self.assertTrue(result["success"])
         self.assertEqual(delivery.status, WebhookDeliveryStatus.SENT)
+        validate_url.assert_called_once_with(self.endpoint.url, resolve=True)
         headers = post.call_args.kwargs["headers"]
         self.assertTrue(headers["X-DocFlow-Signature"].startswith("sha256="))
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+
+    def test_private_webhook_destination_is_rejected_before_delivery(self):
+        endpoint = WebhookEndpoint.objects.create(
+            organization=self.organization,
+            name="Internal ERP",
+            url="http://127.0.0.1:8080/hook",
+            secret="test-secret",
+            events=[WebhookEvent.REQUEST_SUBMITTED],
+        )
+
+        with self.assertRaises(ValueError):
+            validate_webhook_url(endpoint.url)
+
+        delivery = WebhookDelivery.objects.create(
+            endpoint=endpoint,
+            event_type=WebhookEvent.REQUEST_SUBMITTED,
+            payload={"request_number": self.document_request.request_number},
+        )
+        with patch("apps.integrations.tasks.requests.post") as post:
+            result = deliver_webhook_task.run(delivery.pk)
+
+        delivery.refresh_from_db()
+        self.assertFalse(result["success"])
+        self.assertEqual(delivery.status, WebhookDeliveryStatus.FAILED)
+        post.assert_not_called()
+
+    def test_cancelled_event_is_distinct_from_submitted(self):
+        endpoint = WebhookEndpoint.objects.create(
+            organization=self.organization,
+            name="Cancellation ERP",
+            url="https://example.com/cancellation-hook",
+            secret="test-secret",
+            events=[WebhookEvent.REQUEST_CANCELLED],
+        )
+
+        deliveries = queue_webhook_event(
+            self.document_request,
+            WebhookEvent.REQUEST_CANCELLED,
+        )
+
+        self.assertEqual(len(deliveries), 1)
+        self.assertEqual(deliveries[0].endpoint_id, endpoint.id)
+        self.assertEqual(deliveries[0].event_type, WebhookEvent.REQUEST_CANCELLED)

@@ -8,6 +8,7 @@ from apps.integrations.crypto import decrypt_secret, encrypt_secret
 
 class WebhookEvent(models.TextChoices):
     REQUEST_SUBMITTED = "request.submitted", "Request submitted"
+    REQUEST_CANCELLED = "request.cancelled", "Request cancelled"
     REQUEST_APPROVED = "request.approved", "Request approved"
     REQUEST_REJECTED = "request.rejected", "Request rejected"
     REQUEST_OVERDUE = "request.overdue", "Request overdue"

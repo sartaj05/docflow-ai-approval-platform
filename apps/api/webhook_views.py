@@ -12,6 +12,7 @@ from apps.integrations.models import (
     WebhookEndpoint,
     WebhookEvent,
 )
+from apps.integrations.services.webhook_service import validate_webhook_url
 from apps.organizations.models import Organization
 
 
@@ -28,6 +29,13 @@ class WebhookEndpointInputSerializer(serializers.Serializer):
         allow_empty=True,
     )
     is_active = serializers.BooleanField(required=False)
+
+    def validate_url(self, value):
+        try:
+            validate_webhook_url(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
+        return value
 
 
 def endpoint_data(endpoint, secret=None):

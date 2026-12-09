@@ -232,7 +232,7 @@ class RequestCancelView(APIView):
         )
         queue_webhook_event(
             document_request,
-            WebhookEvent.REQUEST_SUBMITTED,
+            WebhookEvent.REQUEST_CANCELLED,
             actor=request.user,
         )
         response = Response(RequestDetailSerializer(document_request).data)

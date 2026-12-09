@@ -7,7 +7,10 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.integrations.models import WebhookDelivery, WebhookDeliveryStatus
-from apps.integrations.services.webhook_service import serialize_webhook_payload
+from apps.integrations.services.webhook_service import (
+    serialize_webhook_payload,
+    validate_webhook_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +29,14 @@ def deliver_webhook_task(self, delivery_id):
         delivery.error_message = "Webhook endpoint is inactive or deleted."
         delivery.save(update_fields=["status", "error_message", "updated_at"])
         return {"success": False, "error": delivery.error_message}
+
+    try:
+        validate_webhook_url(delivery.endpoint.url, resolve=True)
+    except ValueError as exc:
+        delivery.status = WebhookDeliveryStatus.FAILED
+        delivery.error_message = str(exc)
+        delivery.save(update_fields=["status", "error_message", "updated_at"])
+        return {"success": False, "delivery_id": delivery.pk, "error": str(exc)}
 
     now = timezone.now()
     delivery.attempt_count += 1
@@ -52,6 +63,7 @@ def deliver_webhook_task(self, delivery_id):
                 "X-DocFlow-Signature": f"sha256={signature}",
             },
             timeout=10,
+            allow_redirects=False,
         )
         delivery.response_status = response.status_code
         delivery.response_body = response.text[:5000]
