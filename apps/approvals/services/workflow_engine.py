@@ -76,6 +76,7 @@ def build_workflow_snapshot(workflow):
             {
                 "step_order": step.step_order,
                 "parallel_group": step.parallel_group,
+                "quorum_required": step.quorum_required,
                 "role_required": step.role_required,
                 "approver_user_id": approver.id if approver else None,
                 "approver_name": approver.display_name if approver else None,
@@ -265,6 +266,7 @@ def generate_approval_steps_for_request(document_request):
             assigned_to=assigned_user,
             role_required=workflow_step.role_required,
             parallel_group=workflow_step.parallel_group,
+            quorum_required=workflow_step.quorum_required,
             workflow_version=workflow.version,
             status=(
                 ApprovalStepStatus.PENDING

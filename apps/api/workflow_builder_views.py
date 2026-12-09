@@ -30,6 +30,7 @@ def _workflow_data(workflow):
                 "id": step.pk,
                 "step_order": step.step_order,
                 "parallel_group": step.parallel_group,
+                "quorum_required": step.quorum_required,
                 "role_required": step.role_required,
                 "approver_user_id": step.approver_user_id,
                 "fallback_approver_id": step.fallback_approver_id,
@@ -83,6 +84,7 @@ def _parse_steps(payload, organization):
         parsed.append({
             "step_order": int(item["step_order"]),
             "parallel_group": max(0, int(item.get("parallel_group", 0))),
+            "quorum_required": max(0, int(item.get("quorum_required", 0))),
             "role_required": role,
             "approver_user_id": int(approver_id) if approver_id else None,
             "fallback_approver_id": int(fallback_id) if fallback_id else None,

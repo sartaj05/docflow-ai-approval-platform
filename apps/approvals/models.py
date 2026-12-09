@@ -234,6 +234,11 @@ class ApprovalWorkflowStep(models.Model):
         help_text="Use the same positive group number to activate steps together. Zero is sequential.",
     )
 
+    quorum_required = models.PositiveIntegerField(
+        default=0,
+        help_text="Approvals required for this parallel group. Zero means every parallel approver.",
+    )
+
     role_required = models.CharField(
         max_length=30,
         choices=[
@@ -507,6 +512,10 @@ class ApprovalStep(models.Model):
     step_order = models.PositiveIntegerField()
 
     parallel_group = models.PositiveIntegerField(default=0)
+
+    quorum_required = models.PositiveIntegerField(default=0)
+
+    approval_count = models.PositiveIntegerField(default=0)
 
     workflow_version = models.PositiveIntegerField(default=0)
 

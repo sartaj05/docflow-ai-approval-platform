@@ -78,6 +78,7 @@ class WorkflowStepOptionSerializer(serializers.ModelSerializer):
         model = ApprovalWorkflowStep
         fields = [
             "step_order",
+            "quorum_required",
             "role_required",
             "department_based",
             "sla_hours",

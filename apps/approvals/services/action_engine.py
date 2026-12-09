@@ -154,12 +154,19 @@ def approve_current_step(step, user, comment=""):
     )
 
     if step.parallel_group:
-        remaining_parallel_steps = document_request.approval_steps.filter(
-            status=ApprovalStepStatus.PENDING,
-            is_current=True,
+        parallel_steps = document_request.approval_steps.filter(
             parallel_group=step.parallel_group,
         )
-        if remaining_parallel_steps.exists():
+        approved_count = parallel_steps.filter(
+            status=ApprovalStepStatus.APPROVED,
+        ).count()
+        configured_quorum = max(
+            parallel_steps.values_list("quorum_required", flat=True)
+        ) or parallel_steps.count()
+        step.approval_count = approved_count
+        step.save(update_fields=["approval_count", "updated_at"])
+
+        if approved_count < configured_quorum:
             document_request.status = RequestStatus.IN_REVIEW
             document_request.current_step = step.step_order
             document_request.save(
@@ -170,6 +177,13 @@ def approve_current_step(step, user, comment=""):
                 "next_step": None,
                 "parallel_pending": True,
             }
+
+        parallel_steps.filter(status=ApprovalStepStatus.PENDING).update(
+            status=ApprovalStepStatus.SKIPPED,
+            is_current=False,
+            is_overdue=False,
+            updated_at=now,
+        )
 
     next_steps = get_next_stage_steps(document_request, step)
 
