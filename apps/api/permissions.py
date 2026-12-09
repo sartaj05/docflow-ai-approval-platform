@@ -66,6 +66,16 @@ class HasActiveWorkspace(BasePermission):
         return has_active_workspace(request.user)
 
 
+class HasAPIKeyScope(BasePermission):
+    message = "This API key does not include the required scope."
+
+    def has_permission(self, request, view):
+        required = getattr(view, "required_api_scopes", {}).get(request.method)
+        if not required or not hasattr(request.auth, "has_scope"):
+            return True
+        return request.auth.has_scope(required)
+
+
 def scoped_requests(user, request=None):
     base = DocumentRequest.objects.select_related(
         "organization",

@@ -16,7 +16,7 @@ from apps.api.permissions import (
 )
 from apps.api.pagination import DefaultPagePagination
 from apps.api.idempotency import replay_idempotent_response, store_idempotent_response
-from apps.api.permissions import HasActiveWorkspace, scoped_requests
+from apps.api.permissions import HasAPIKeyScope, HasActiveWorkspace, scoped_requests
 from apps.api.permissions import scoped_departments, scoped_workflows
 from apps.api.serializers import (
     DepartmentOptionSerializer,
@@ -50,7 +50,8 @@ from apps.organizations.services.billing import check_quota, record_usage
 
 
 class RequestListView(APIView):
-    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+    permission_classes = [IsAuthenticated, HasActiveWorkspace, HasAPIKeyScope]
+    required_api_scopes = {"GET": "requests.read", "POST": "requests.write"}
 
     def get(self, request):
         requests = scoped_requests(request.user, request=request)

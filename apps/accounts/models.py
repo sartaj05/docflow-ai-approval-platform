@@ -450,3 +450,95 @@ class DelegatedAdminGrant(models.Model):
         return self.is_active and (
             self.expires_at is None or self.expires_at > timezone.now()
         )
+
+
+class ServiceAccount(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="service_accounts",
+    )
+    name = models.CharField(max_length=120)
+    description = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_service_accounts",
+        null=True,
+        blank=True,
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="unique_service_account_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.organization.name})"
+
+
+class APIKey(models.Model):
+    service_account = models.ForeignKey(
+        ServiceAccount,
+        on_delete=models.CASCADE,
+        related_name="api_keys",
+    )
+    prefix = models.CharField(max_length=16)
+    key_hash = models.CharField(max_length=64, unique=True)
+    scopes = models.JSONField(default=list)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["service_account", "revoked_at"]),
+            models.Index(fields=["prefix"]),
+        ]
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None and (
+            self.expires_at is None or self.expires_at > timezone.now()
+        )
+
+    def has_scope(self, scope):
+        return "*" in self.scopes or scope in self.scopes
+
+    @classmethod
+    def issue(cls, *, service_account, scopes, expires_at=None):
+        raw_key = f"dfk_{secrets.token_urlsafe(36)}"
+        item = cls.objects.create(
+            service_account=service_account,
+            prefix=raw_key[:12],
+            key_hash=hashlib.sha256(raw_key.encode("utf-8")).hexdigest(),
+            scopes=sorted(set(scopes)),
+            expires_at=expires_at,
+        )
+        return item, raw_key
+
+    @classmethod
+    def authenticate(cls, raw_key):
+        if not raw_key:
+            return None
+        key_hash = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+        item = cls.objects.select_related(
+            "service_account", "service_account__organization", "service_account__created_by",
+        ).filter(
+            key_hash=key_hash,
+            revoked_at__isnull=True,
+            service_account__is_active=True,
+        ).first()
+        if not item or not item.is_active:
+            return None
+        cls.objects.filter(pk=item.pk).update(last_used_at=timezone.now())
+        return item
