@@ -2,7 +2,7 @@ from django.conf import settings
 from django.test import TestCase
 
 from apps.accounts.models import User, UserRole
-from apps.notifications.models import Notification, NotificationType
+from apps.notifications.models import Notification, NotificationType, PushDevice
 from apps.organizations.models import Organization
 
 
@@ -66,3 +66,42 @@ class NotificationCenterTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["unread_count"], 1)
+
+
+class PushDeviceAPITests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="Push Org",
+            email="push@example.com",
+        )
+        self.user = User.objects.create_user(
+            username="push-user",
+            email="push-user@example.com",
+            password="test-password",
+        )
+        self.user.profile.organization = self.organization
+        self.user.profile.role = UserRole.STAFF
+        self.user.profile.save()
+        self.client.force_login(self.user)
+
+    def test_register_list_and_deactivate_push_device(self):
+        response = self.client.post(
+            "/api/v1/notifications/push-devices/",
+            data={"token": "fcm-token-1", "platform": "ANDROID"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(PushDevice.objects.filter(token="fcm-token-1").exists())
+        listed = self.client.get("/api/v1/notifications/push-devices/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.json()[0]["platform"], "ANDROID")
+
+        removed = self.client.delete(
+            "/api/v1/notifications/push-devices/",
+            data={"token": "fcm-token-1"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(removed.status_code, 200)
+        self.assertFalse(PushDevice.objects.get(token="fcm-token-1").is_active)

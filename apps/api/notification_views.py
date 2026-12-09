@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.api.pagination import DefaultPagePagination
 from apps.api.permissions import HasActiveWorkspace
-from apps.notifications.models import Notification, NotificationPreference
+from apps.notifications.models import Notification, NotificationPreference, PushDevice
 from apps.notifications.services.preference_service import get_notification_preferences
 
 
@@ -172,3 +172,57 @@ class NotificationPreferencesView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+class PushDeviceView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        devices = PushDevice.objects.filter(user=request.user, is_active=True)
+        return Response([
+            {
+                "id": device.pk,
+                "platform": device.platform,
+                "last_seen_at": device.last_seen_at,
+                "created_at": device.created_at,
+            }
+            for device in devices
+        ])
+
+    def post(self, request):
+        token = str(request.data.get("token", "")).strip()
+        platform = str(request.data.get("platform", "")).strip().upper()
+        if not token:
+            return Response({"detail": "token is required."}, status=400)
+        if platform not in PushDevice.Platform.values:
+            return Response(
+                {"detail": "platform must be ANDROID, IOS, or WEB."},
+                status=400,
+            )
+
+        device, _ = PushDevice.objects.update_or_create(
+            token=token,
+            defaults={
+                "user": request.user,
+                "platform": platform,
+                "is_active": True,
+                "last_seen_at": timezone.now(),
+            },
+        )
+        return Response(
+            {
+                "id": device.pk,
+                "platform": device.platform,
+                "is_active": device.is_active,
+                "last_seen_at": device.last_seen_at,
+            },
+            status=201,
+        )
+
+    def delete(self, request):
+        token = str(request.data.get("token", "")).strip()
+        updated = PushDevice.objects.filter(user=request.user, token=token).update(
+            is_active=False,
+            last_seen_at=timezone.now(),
+        )
+        return Response({"deactivated": bool(updated)})

@@ -244,6 +244,33 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> registerPushDevice({
+    required String token,
+    required String pushToken,
+    required String platform,
+  }) async {
+    final response = await _client.post(
+      _endpoint('notifications/push-devices/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'token': pushToken, 'platform': platform}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> unregisterPushDevice({
+    required String token,
+    required String pushToken,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('notifications/push-devices/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'token': pushToken}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
   Future<Map<String, dynamic>> fetchReportSummary({
     required String token,
     Map<String, String> filters = const {},

@@ -25,6 +25,7 @@ class PushNotification {
 class PushNotificationService {
   PushNotificationService._();
 
+  static FirebaseMessaging? _messaging;
   static final ValueNotifier<PushNotification?> latest =
       ValueNotifier<PushNotification?>(null);
 
@@ -32,6 +33,7 @@ class PushNotificationService {
     try {
       await Firebase.initializeApp();
       final messaging = FirebaseMessaging.instance;
+      _messaging = messaging;
       await messaging.requestPermission(alert: true, badge: true, sound: true);
       FirebaseMessaging.onMessage.listen((message) {
         latest.value = PushNotification.fromMessage(message);
@@ -41,6 +43,14 @@ class PushNotificationService {
       debugPrint('Push notifications are not configured: ${error.message}');
     } catch (error) {
       debugPrint('Push notifications are unavailable: $error');
+    }
+  }
+
+  static Future<String?> getToken() async {
+    try {
+      return await (_messaging ?? FirebaseMessaging.instance).getToken();
+    } catch (_) {
+      return null;
     }
   }
 }

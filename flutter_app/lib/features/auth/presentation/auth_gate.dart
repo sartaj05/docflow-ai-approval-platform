@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../app_shell.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../admin/data/admin_repository.dart';
 import '../../approvals/data/approvals_repository.dart';
 import '../../documents/data/documents_repository.dart';
@@ -41,6 +43,7 @@ class _AuthGateState extends State<AuthGate> {
 
     final session = _session;
     if (session != null) {
+      _registerPushDevice(session.token);
       return AppShell(
         initialDeepLink: widget.initialDeepLink,
         displayName: session.profile.displayName,
@@ -124,6 +127,25 @@ class _AuthGateState extends State<AuthGate> {
       _session = null;
       _error = null;
     });
+  }
+
+  Future<void> _registerPushDevice(String token) async {
+    final pushToken = await PushNotificationService.getToken();
+    if (pushToken == null || pushToken.isEmpty) return;
+    final platform = kIsWeb
+        ? "WEB"
+        : defaultTargetPlatform == TargetPlatform.iOS
+        ? "IOS"
+        : "ANDROID";
+    try {
+      await widget.repository.apiClient.registerPushDevice(
+        token: token,
+        pushToken: pushToken,
+        platform: platform,
+      );
+    } catch (_) {
+      // Push registration is best effort; authentication must still succeed.
+    }
   }
 
   String _errorMessage(Object error) {
