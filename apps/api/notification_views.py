@@ -9,6 +9,7 @@ from apps.api.pagination import DefaultPagePagination
 from apps.api.permissions import HasActiveWorkspace
 from apps.notifications.models import Notification, NotificationPreference, PushDevice
 from apps.notifications.services.preference_service import get_notification_preferences
+from apps.notifications.services.notification_routing import is_quiet_hours, resolve_notification_channels
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -55,6 +56,11 @@ class NotificationPreferenceSerializer(serializers.ModelSerializer):
             "certificates_in_app",
             "certificates_email",
             "daily_summary_email",
+            "quiet_hours_enabled",
+            "quiet_hours_start",
+            "quiet_hours_end",
+            "quiet_hours_timezone",
+            "routing_rules",
         ]
 
 
@@ -172,6 +178,18 @@ class NotificationPreferencesView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+class NotificationRoutingView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        category = request.query_params.get("category", "general")
+        return Response({
+            "category": category,
+            "channels": resolve_notification_channels(request.user, category),
+            "quiet_hours_active": is_quiet_hours(request.user),
+        })
 
 
 class PushDeviceView(APIView):

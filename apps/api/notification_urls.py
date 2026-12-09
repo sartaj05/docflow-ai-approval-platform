@@ -5,6 +5,7 @@ from apps.api.notification_views import (
     NotificationMarkAllReadView,
     NotificationMarkReadView,
     NotificationPreferencesView,
+    NotificationRoutingView,
     NotificationUpdatesView,
     PushDeviceView,
 )
@@ -27,6 +28,11 @@ urlpatterns = [
         "notifications/preferences/",
         NotificationPreferencesView.as_view(),
         name="notification-preferences",
+    ),
+    path(
+        "notifications/routing/",
+        NotificationRoutingView.as_view(),
+        name="notification-routing",
     ),
     path(
         "notifications/push-devices/",

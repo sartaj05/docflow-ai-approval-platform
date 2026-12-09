@@ -173,6 +173,13 @@ class NotificationPreference(models.Model):
     # Weekly/daily summaries
     daily_summary_email = models.BooleanField(default=True)
 
+    # Quiet hours and channel routing
+    quiet_hours_enabled = models.BooleanField(default=False)
+    quiet_hours_start = models.TimeField(null=True, blank=True)
+    quiet_hours_end = models.TimeField(null=True, blank=True)
+    quiet_hours_timezone = models.CharField(max_length=64, default="Asia/Kolkata")
+    routing_rules = models.JSONField(default=dict, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

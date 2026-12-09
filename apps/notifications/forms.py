@@ -32,6 +32,11 @@ class NotificationPreferenceForm(forms.ModelForm):
             "certificates_email",
 
             "daily_summary_email",
+            "quiet_hours_enabled",
+            "quiet_hours_start",
+            "quiet_hours_end",
+            "quiet_hours_timezone",
+            "routing_rules",
         ]
 
         widgets = {

@@ -28,33 +28,9 @@ def is_in_app_allowed(user, category=CATEGORY_GENERAL):
     if not user or not user.is_authenticated:
         return False
 
-    preferences = get_notification_preferences(user)
+    from apps.notifications.services.notification_routing import resolve_notification_channels
 
-    if not preferences.in_app_enabled:
-        return False
-
-    if category == CATEGORY_WATCHED_REQUEST:
-        return preferences.watched_request_in_app
-
-    if category == CATEGORY_COMMENT:
-        return preferences.comments_in_app
-
-    if category == CATEGORY_APPROVAL:
-        return preferences.approvals_in_app
-
-    if category == CATEGORY_DOCUMENT:
-        return preferences.documents_in_app
-
-    if category == CATEGORY_AI:
-        return preferences.ai_in_app
-
-    if category == CATEGORY_REMINDER:
-        return preferences.reminders_in_app
-
-    if category == CATEGORY_CERTIFICATE:
-        return preferences.certificates_in_app
-
-    return True
+    return "in_app" in resolve_notification_channels(user, category)
 
 
 def is_email_allowed(user, category=CATEGORY_GENERAL):
@@ -67,36 +43,9 @@ def is_email_allowed(user, category=CATEGORY_GENERAL):
     if not user.email:
         return False
 
-    preferences = get_notification_preferences(user)
+    from apps.notifications.services.notification_routing import resolve_notification_channels
 
-    if not preferences.email_enabled:
-        return False
-
-    if category == CATEGORY_WATCHED_REQUEST:
-        return preferences.watched_request_email
-
-    if category == CATEGORY_COMMENT:
-        return preferences.comments_email
-
-    if category == CATEGORY_APPROVAL:
-        return preferences.approvals_email
-
-    if category == CATEGORY_DOCUMENT:
-        return preferences.documents_email
-
-    if category == CATEGORY_AI:
-        return preferences.ai_email
-
-    if category == CATEGORY_REMINDER:
-        return preferences.reminders_email
-
-    if category == CATEGORY_CERTIFICATE:
-        return preferences.certificates_email
-
-    if category == CATEGORY_DAILY_SUMMARY:
-        return preferences.daily_summary_email
-
-    return True
+    return "email" in resolve_notification_channels(user, category)
 
 def send_email_notification_if_allowed(
     user,
