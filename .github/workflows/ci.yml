@@ -85,6 +85,9 @@ jobs:
       - name: Run tests
         run: python manage.py test --noinput
 
+      - name: Run API contract and end-to-end tests
+        run: python manage.py test apps.api.tests_e2e_contract --noinput
+
       - name: Validate installed dependencies
         run: python -m pip check
 
@@ -113,6 +116,9 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test
+
+      - name: Run Flutter API contract test
+        run: flutter test test/e2e_contract_test.dart
 
       - name: Build Flutter web release
         run: flutter build web --release --dart-define=API_BASE_URL=https://example.invalid/api/v1

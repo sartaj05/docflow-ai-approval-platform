@@ -37,6 +37,7 @@ class OpenAPISchemaView(APIView):
             {"name": "q", "in": "query", "schema": {"type": "string"}},
             {"name": "date_from", "in": "query", "schema": {"type": "string", "format": "date"}},
             {"name": "date_to", "in": "query", "schema": {"type": "string", "format": "date"}},
+            {"name": "department", "in": "query", "schema": {"type": "integer"}},
             {"name": "page", "in": "query", "schema": {"type": "integer"}},
             {"name": "page_size", "in": "query", "schema": {"type": "integer", "maximum": 100}},
         ]
@@ -267,6 +268,15 @@ class OpenAPISchemaView(APIView):
                 "parameters": [path_parameter("id")],
                 "get": operation("Download an approval certificate", "Certificate PDF."),
             },
+            "/requests/{id}/signature/": {
+                "parameters": [path_parameter("id")],
+                "get": operation("Read electronic signature status", "Signature request status."),
+                "post": operation("Request an electronic signature", "Created signature request.", status="201"),
+            },
+            "/requests/{id}/signature/{action}/": {
+                "parameters": [path_parameter("id"), {"name": "action", "in": "path", "required": True, "schema": {"type": "string", "enum": ["sign", "decline"]}}],
+                "post": operation("Sign or decline an electronic signature request", "Updated signature status."),
+            },
             "/requests/{id}/approval-actions/": {
                 "parameters": [path_parameter("id")],
                 "get": operation("Read approval action history", "Paginated approval actions."),
@@ -364,6 +374,15 @@ class OpenAPISchemaView(APIView):
             },
             "/reports/risks.csv": {
                 "get": operation("Export risk report", "Risk report CSV."),
+            },
+            "/reports/schedules/": {
+                "get": operation("List scheduled reports", "Organization scheduled report definitions."),
+                "post": operation("Create a scheduled report", "Scheduled report created.", status="201"),
+            },
+            "/reports/schedules/{id}/": {
+                "parameters": [path_parameter("id")],
+                "patch": operation("Update a scheduled report", "Scheduled report updated."),
+                "delete": operation("Delete a scheduled report", "Scheduled report deleted.", status="204"),
             },
             "/notifications/deliveries/": {
                 "get": operation("List notification deliveries", "Notification delivery status."),
