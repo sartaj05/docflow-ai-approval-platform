@@ -56,6 +56,7 @@ from apps.api.workflow_builder_views import (
 )
 from apps.api.cloud_storage_views import CloudStorageConnectionView, CloudStorageSyncView
 from apps.api.chat_notification_views import ChatNotificationChannelView, ChatNotificationTestView
+from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView
 
 
 urlpatterns = [
@@ -87,6 +88,11 @@ urlpatterns = [
     path("integrations/storage/<int:pk>/sync/", CloudStorageSyncView.as_view(), name="cloud-storage-sync"),
     path("integrations/chat/", ChatNotificationChannelView.as_view(), name="chat-notification-channels"),
     path("integrations/chat/<int:pk>/test/", ChatNotificationTestView.as_view(), name="chat-notification-test"),
+    path("compliance/legal-holds/", LegalHoldView.as_view(), name="legal-hold-list"),
+    path("compliance/legal-holds/<int:pk>/release/", LegalHoldReleaseView.as_view(), name="legal-hold-release"),
+    path("compliance/dsar/", DataSubjectExportView.as_view(), name="dsar-export-list"),
+    path("compliance/dsar/<int:pk>/", DataSubjectExportDetailView.as_view(), name="dsar-export-detail"),
+    path("compliance/summary/", ComplianceSummaryView.as_view(), name="compliance-summary"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("audit-logs/verify/", AuditChainVerificationView.as_view(), name="audit-verify"),

@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.conf import settings
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -22,6 +22,7 @@ from apps.documents.services.translation import translate_document_text
 from apps.documents.services.metadata_extractor import extract_document_metadata
 from apps.documents.services.storage import local_file_path
 from apps.approvals.models import RequestStatus
+from apps.organizations.models import LegalHold
 
 logger = logging.getLogger(__name__)
 
@@ -322,6 +323,15 @@ def cleanup_document_retention_task():
         "request__organization__document_retention_policy",
     ).filter(storage_purged_at__isnull=True)
     for attachment in candidates.iterator():
+        if LegalHold.objects.filter(
+            organization=attachment.request.organization,
+            is_active=True,
+        ).filter(
+            models.Q(scope=LegalHold.Scope.ORGANIZATION)
+            | models.Q(scope=LegalHold.Scope.REQUEST, document_request=attachment.request)
+        ).exists():
+            retained += 1
+            continue
         policy = getattr(
             attachment.request.organization,
             "document_retention_policy",

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
@@ -183,3 +184,67 @@ class Organization(models.Model):
             return f"{self.approval_number_prefix}-{year}-{number}"
 
         return f"{self.approval_number_prefix}-{number}"
+
+
+class LegalHold(models.Model):
+    class Scope(models.TextChoices):
+        REQUEST = "REQUEST", "Single request"
+        ORGANIZATION = "ORGANIZATION", "Organization"
+
+    organization = models.ForeignKey(
+        Organization, on_delete=models.CASCADE, related_name="legal_holds",
+    )
+    name = models.CharField(max_length=150)
+    reason = models.TextField()
+    scope = models.CharField(max_length=20, choices=Scope.choices, default=Scope.REQUEST)
+    document_request = models.ForeignKey(
+        "approvals.DocumentRequest", on_delete=models.CASCADE,
+        related_name="legal_holds", null=True, blank=True,
+    )
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="created_legal_holds", null=True, blank=True,
+    )
+    released_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="released_legal_holds", null=True, blank=True,
+    )
+    released_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "is_active"]),
+            models.Index(fields=["document_request", "is_active"]),
+        ]
+
+
+class DataSubjectExport(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        COMPLETED = "COMPLETED", "Completed"
+        FAILED = "FAILED", "Failed"
+
+    organization = models.ForeignKey(
+        Organization, on_delete=models.CASCADE, related_name="data_subject_exports",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="requested_data_exports", null=True, blank=True,
+    )
+    subject_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="data_subject_exports", null=True, blank=True,
+    )
+    subject_email = models.EmailField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    export_data = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["organization", "status", "created_at"])]
