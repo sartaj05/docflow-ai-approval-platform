@@ -59,6 +59,9 @@ class _EnterprisePageState extends State<EnterprisePage> {
                   return _EnterpriseContent(
                     workspace: workspace,
                     profile: widget.profile,
+                    onAddUser: _canManageUsers ? _addUser : null,
+                    onToggleUser: _toggleUser,
+                    onResetUserPassword: _resetUserPassword,
                     onAddProvider: _addProvider,
                     onIssueScim: _issueScim,
                     onRevokeScim: _revokeScim,
@@ -72,6 +75,101 @@ class _EnterprisePageState extends State<EnterprisePage> {
         ],
       ),
     );
+  }
+
+  bool get _canManageUsers => widget.profile.role == 'ORG_ADMIN';
+
+  Future<void> _addUser() async {
+    final values = await _showUserDialog();
+    if (values == null) return;
+    try {
+      final result = await widget.repository.createUser(
+        username: values['username']!,
+        email: values['email']!,
+        fullName: values['full_name']!,
+        role: values['role']!,
+        password: values['password'],
+      );
+      _reload();
+      final temporaryPassword = result['temporary_password'];
+      if (temporaryPassword is String && temporaryPassword.isNotEmpty) {
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('User created'),
+            content: SelectableText(
+              'Share this temporary password securely:\n\n$temporaryPassword',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        _showMessage('User created.');
+      }
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
+  }
+
+  Future<void> _toggleUser(EnterpriseUser user) async {
+    final action = user.isActive ? 'deactivate' : 'reactivate';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('${_capitalize(action)} user?'),
+        content: Text('This changes sign-in access for ${user.name}.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(_capitalize(action)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.repository.updateUserStatus(
+        userId: user.id,
+        isActive: !user.isActive,
+      );
+      _reload();
+      _showMessage('User ${user.isActive ? 'deactivated' : 'reactivated'}.');
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
+  }
+
+  Future<void> _resetUserPassword(EnterpriseUser user) async {
+    try {
+      final result = await widget.repository.resetUserPassword(user.id);
+      final temporaryPassword = result['temporary_password'];
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Temporary password'),
+          content: SelectableText('$temporaryPassword'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
   }
 
   Future<void> _refresh() async {
@@ -239,6 +337,32 @@ class _EnterprisePageState extends State<EnterprisePage> {
     return result;
   }
 
+  Future<Map<String, String>?> _showUserDialog() async {
+    final controllers = {
+      'username': TextEditingController(),
+      'email': TextEditingController(),
+      'full_name': TextEditingController(),
+      'role': TextEditingController(text: 'STAFF'),
+      'password': TextEditingController(),
+    };
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _FieldDialog(
+        title: 'Add workspace user',
+        fields: controllers,
+        labels: const {
+          'username': 'Username',
+          'email': 'Email address',
+          'full_name': 'Full name',
+          'role': 'Role (STAFF, APPROVER, AUDITOR, ...)',
+          'password': 'Initial password (optional)',
+        },
+      ),
+    );
+    for (final controller in controllers.values) controller.dispose();
+    return result;
+  }
+
   Future<Map<String, String>?> _showWebhookDialog() async {
     final controllers = {
       'name': TextEditingController(),
@@ -266,6 +390,9 @@ class _EnterpriseContent extends StatelessWidget {
   const _EnterpriseContent({
     required this.workspace,
     required this.profile,
+    required this.onAddUser,
+    required this.onToggleUser,
+    required this.onResetUserPassword,
     required this.onAddProvider,
     required this.onIssueScim,
     required this.onRevokeScim,
@@ -275,6 +402,9 @@ class _EnterpriseContent extends StatelessWidget {
 
   final EnterpriseWorkspace workspace;
   final UserProfile profile;
+  final VoidCallback? onAddUser;
+  final ValueChanged<EnterpriseUser> onToggleUser;
+  final ValueChanged<EnterpriseUser> onResetUserPassword;
   final VoidCallback onAddProvider;
   final VoidCallback onIssueScim;
   final ValueChanged<ScimTokenSummary> onRevokeScim;
@@ -308,6 +438,13 @@ class _EnterpriseContent extends StatelessWidget {
         _EnterpriseSection(
           title: 'Users and directory',
           icon: Icons.people_outline,
+          action: onAddUser == null
+              ? null
+              : OutlinedButton.icon(
+                  onPressed: onAddUser,
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Add user'),
+                ),
           child: workspace.users.isEmpty
               ? const Text('The directory is unavailable for this role.')
               : Column(
@@ -319,9 +456,34 @@ class _EnterpriseContent extends StatelessWidget {
                           child: Icon(Icons.person_outline),
                         ),
                         title: Text(user.name),
+                        trailing: onAddUser == null
+                            ? null
+                            : PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == 'toggle') onToggleUser(user);
+                                  if (value == 'reset') {
+                                    onResetUserPassword(user);
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'toggle',
+                                    child: Text(
+                                      user.isActive
+                                          ? 'Deactivate'
+                                          : 'Reactivate',
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'reset',
+                                    child: Text('Reset password'),
+                                  ),
+                                ],
+                              ),
                         subtitle: Text(
                           [
                             user.username,
+                            user.email,
                             _humanize(user.role),
                             if (user.department != null) user.department!,
                           ].join(' • '),
@@ -514,7 +676,8 @@ class _FieldDialog extends StatelessWidget {
             for (final entry in fields.entries) ...[
               TextField(
                 controller: entry.value,
-                obscureText: entry.key == 'client_secret',
+                obscureText:
+                    entry.key == 'client_secret' || entry.key == 'password',
                 decoration: InputDecoration(labelText: labels[entry.key]),
               ),
               const SizedBox(height: 10),
@@ -576,4 +739,9 @@ String _humanize(String value) {
             : '${part[0].toUpperCase()}${part.substring(1)}',
       )
       .join(' ');
+}
+
+String _capitalize(String value) {
+  if (value.isEmpty) return value;
+  return '${value[0].toUpperCase()}${value.substring(1)}';
 }

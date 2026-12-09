@@ -36,11 +36,46 @@ class EnterpriseRepository {
 
   Future<List<Map<String, dynamic>>> _safeUsers() async {
     try {
-      return await apiClient.fetchDelegationCandidates(token);
+      return await apiClient.fetchAdminUsers(token);
     } on ApiException catch (error) {
       if (error.statusCode == 403) return const [];
       rethrow;
     }
+  }
+
+  Future<Map<String, dynamic>> createUser({
+    required String username,
+    required String email,
+    required String fullName,
+    required String role,
+    String? password,
+  }) {
+    return apiClient.createAdminUser(
+      token: token,
+      payload: {
+        'username': username.trim(),
+        'email': email.trim(),
+        'full_name': fullName.trim(),
+        'role': role.trim().toUpperCase(),
+        if (password != null && password.trim().isNotEmpty)
+          'password': password.trim(),
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> updateUserStatus({
+    required int userId,
+    required bool isActive,
+  }) {
+    return apiClient.updateAdminUser(
+      token: token,
+      userId: userId,
+      payload: {'is_active': isActive},
+    );
+  }
+
+  Future<Map<String, dynamic>> resetUserPassword(int userId) {
+    return apiClient.resetAdminUserPassword(token: token, userId: userId);
   }
 
   Future<List<Map<String, dynamic>>> _safeProviders() async {

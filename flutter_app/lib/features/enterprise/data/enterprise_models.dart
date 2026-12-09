@@ -2,24 +2,30 @@ class EnterpriseUser {
   const EnterpriseUser({
     required this.id,
     required this.username,
+    required this.email,
     required this.name,
     required this.role,
     required this.department,
+    required this.isActive,
   });
 
   final int id;
   final String username;
+  final String email;
   final String name;
   final String role;
   final String? department;
+  final bool isActive;
 
   factory EnterpriseUser.fromJson(Map<String, dynamic> json) {
     return EnterpriseUser(
       id: _asInt(json['id']),
       username: _asString(json['username']),
+      email: _asString(json['email']),
       name: _asString(json['name']),
       role: _asString(json['role']),
       department: _asNullableString(json['department']),
+      isActive: json['is_active'] != false,
     );
   }
 }

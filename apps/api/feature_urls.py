@@ -35,6 +35,11 @@ from apps.api.search_suggestions_view import RequestSearchSuggestionsView
 from apps.api.saved_filter_views import SavedSearchFilterDetailView, SavedSearchFilterView
 from apps.api.ai_review_views import AIReviewDecisionView, AIReviewQueueView
 from apps.api.identity_views import IdentityProviderConfigView, SCIMTokenView
+from apps.api.user_admin_views import (
+    UserAdminDetailView,
+    UserAdminListView,
+    UserAdminPasswordResetView,
+)
 
 
 urlpatterns = [
@@ -48,6 +53,13 @@ urlpatterns = [
     path("ai-review/<int:attachment_pk>/decision/", AIReviewDecisionView.as_view(), name="ai-review-decision"),
     path("identity/providers/", IdentityProviderConfigView.as_view(), name="identity-provider-config"),
     path("identity/scim-tokens/", SCIMTokenView.as_view(), name="scim-token-list"),
+    path("users/", UserAdminListView.as_view(), name="user-admin-list"),
+    path("users/<int:pk>/", UserAdminDetailView.as_view(), name="user-admin-detail"),
+    path(
+        "users/<int:pk>/reset-password/",
+        UserAdminPasswordResetView.as_view(),
+        name="user-admin-reset-password",
+    ),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("templates/", RequestTemplateListView.as_view(), name="request-template-list"),
