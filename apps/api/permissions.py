@@ -1,6 +1,6 @@
 from rest_framework.permissions import BasePermission
 
-from apps.accounts.models import UserRole
+from apps.accounts.models import OrganizationMembership, UserRole
 from apps.accounts.services.access_control import granted_request_ids
 from apps.approvals.models import ApprovalWorkflow, DocumentRequest
 from apps.departments.models import Department
@@ -24,6 +24,33 @@ def get_user_organization(user):
     return profile.organization
 
 
+def get_request_organization(request):
+    """Resolve the active tenant without trusting an arbitrary client id."""
+
+    user = request.user
+    if user.is_superuser:
+        return None
+
+    profile = get_profile(user)
+    if not profile or not profile.is_active:
+        return None
+
+    active_id = request.session.get("active_organization_id")
+    if active_id:
+        membership = OrganizationMembership.objects.select_related(
+            "organization"
+        ).filter(
+            user=user,
+            organization_id=active_id,
+            is_active=True,
+            organization__is_active=True,
+        ).first()
+        if membership:
+            return membership.organization
+
+    return get_user_organization(user)
+
+
 def has_active_workspace(user):
     if not user.is_authenticated or not user.is_active:
         return False
@@ -39,7 +66,7 @@ class HasActiveWorkspace(BasePermission):
         return has_active_workspace(request.user)
 
 
-def scoped_requests(user):
+def scoped_requests(user, request=None):
     base = DocumentRequest.objects.select_related(
         "organization",
         "department",
@@ -49,7 +76,11 @@ def scoped_requests(user):
     if user.is_superuser:
         return base.all()
 
-    organization = get_user_organization(user)
+    organization = (
+        get_request_organization(request)
+        if request is not None
+        else get_user_organization(user)
+    )
     profile = get_profile(user)
     if not organization or not profile:
         return base.none()

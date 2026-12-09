@@ -57,9 +57,11 @@ from apps.api.workflow_builder_views import (
 from apps.api.cloud_storage_views import CloudStorageConnectionView, CloudStorageSyncView
 from apps.api.chat_notification_views import ChatNotificationChannelView, ChatNotificationTestView
 from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView
+from apps.api.organization_views import OrganizationMembershipView
 
 
 urlpatterns = [
+    path("organizations/memberships/", OrganizationMembershipView.as_view(), name="organization-memberships"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

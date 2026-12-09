@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.api.permissions import (
     can_create_request,
     can_manage_request,
+    get_request_organization,
     get_user_organization,
 )
 from apps.api.pagination import DefaultPagePagination
@@ -51,7 +52,7 @@ class RequestListView(APIView):
     permission_classes = [IsAuthenticated, HasActiveWorkspace]
 
     def get(self, request):
-        requests = scoped_requests(request.user)
+        requests = scoped_requests(request.user, request=request)
         filters = {
             "status": {choice for choice, _ in RequestStatus.choices},
             "category": {choice for choice, _ in RequestCategory.choices},
@@ -105,7 +106,7 @@ class RequestListView(APIView):
         if replay is not None:
             return replay
 
-        organization = get_user_organization(request.user)
+        organization = get_request_organization(request)
         serializer = RequestWriteSerializer(
             data=request.data,
             context={"request": request},
@@ -145,14 +146,14 @@ class RequestDetailView(APIView):
     permission_classes = [IsAuthenticated, HasActiveWorkspace]
 
     def get(self, request, pk):
-        document_request = scoped_requests(request.user).filter(pk=pk).first()
+        document_request = scoped_requests(request.user, request=request).filter(pk=pk).first()
         if not document_request:
             return Response({"detail": "Not found."}, status=404)
         serializer = RequestDetailSerializer(document_request)
         return Response(serializer.data)
 
     def patch(self, request, pk):
-        document_request = scoped_requests(request.user).filter(pk=pk).first()
+        document_request = scoped_requests(request.user, request=request).filter(pk=pk).first()
         if not document_request:
             return Response({"detail": "Not found."}, status=404)
         if not can_manage_request(request.user, document_request):
@@ -192,7 +193,7 @@ class RequestCancelView(APIView):
     permission_classes = [IsAuthenticated, HasActiveWorkspace]
 
     def post(self, request, pk):
-        document_request = scoped_requests(request.user).filter(pk=pk).first()
+        document_request = scoped_requests(request.user, request=request).filter(pk=pk).first()
         if not document_request:
             return Response({"detail": "Not found."}, status=404)
         if document_request.created_by_id != request.user.id:

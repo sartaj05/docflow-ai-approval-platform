@@ -157,6 +157,46 @@ class UserProfile(models.Model):
         return self.get_role_display()
 
 
+class OrganizationMembership(models.Model):
+    """Explicit tenant membership used for workspace switching and isolation."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="organization_memberships",
+    )
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    role = models.CharField(
+        max_length=30,
+        choices=UserRole.choices,
+        default=UserRole.STAFF,
+    )
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False)
+    joined_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_default", "organization__name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "organization"],
+                name="unique_user_organization_membership",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "is_active"]),
+            models.Index(fields=["organization", "is_active"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.display_name} - {self.organization.name}"
+
+
 class IdentityProvider(models.Model):
     organization = models.ForeignKey(
         "organizations.Organization",
