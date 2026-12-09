@@ -69,6 +69,7 @@ from apps.api.policy_rule_views import AccessPolicyView
 from apps.api.document_security_views import DocumentDLPScanView, DocumentSecurityPolicyView
 from apps.api.semantic_search_views import SemanticSearchAPIView, SearchAlertDetailView, SearchAlertView
 from apps.api.accounting_views import AccountingIntegrationSyncView, AccountingIntegrationView
+from apps.api.data_migration_views import DataMigrationDetailView, DataMigrationRestoreView, DataMigrationView
 
 
 urlpatterns = [
@@ -100,6 +101,9 @@ urlpatterns = [
     path("search/alerts/<int:pk>/", SearchAlertDetailView.as_view(), name="search-alert-detail"),
     path("integrations/accounting/", AccountingIntegrationView.as_view(), name="accounting-integrations"),
     path("integrations/accounting/<int:pk>/sync/", AccountingIntegrationSyncView.as_view(), name="accounting-integration-sync"),
+    path("data/migrations/", DataMigrationView.as_view(), name="data-migration-list"),
+    path("data/migrations/<int:pk>/", DataMigrationDetailView.as_view(), name="data-migration-detail"),
+    path("data/migrations/<int:pk>/restore/", DataMigrationRestoreView.as_view(), name="data-migration-restore"),
     path("profile/", CurrentProfileView.as_view(), name="current-profile"),
     path("profile/contact/", CurrentProfileUpdateView.as_view(), name="current-profile-update"),
     path("search/", GlobalSearchAPIView.as_view(), name="global-search"),

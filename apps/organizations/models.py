@@ -394,3 +394,77 @@ class ComplianceAttestationSchedule(models.Model):
             models.Index(fields=["is_active", "next_run_at"]),
             models.Index(fields=["organization", "is_active"]),
         ]
+
+
+class DataMigrationKind(models.TextChoices):
+    IMPORT = "IMPORT", "Import"
+    EXPORT = "EXPORT", "Export"
+    RESTORE = "RESTORE", "Restore"
+
+
+class DataMigrationStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    RUNNING = "RUNNING", "Running"
+    COMPLETED = "COMPLETED", "Completed"
+    FAILED = "FAILED", "Failed"
+
+
+class DataMigrationJob(models.Model):
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="data_migration_jobs",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="requested_data_migration_jobs",
+        null=True,
+        blank=True,
+    )
+    kind = models.CharField(max_length=20, choices=DataMigrationKind.choices)
+    status = models.CharField(max_length=20, choices=DataMigrationStatus.choices, default=DataMigrationStatus.PENDING)
+    dry_run = models.BooleanField(default=False)
+    payload = models.JSONField(default=dict, blank=True)
+    artifact = models.JSONField(default=dict, blank=True)
+    record_counts = models.JSONField(default=dict, blank=True)
+    checksum = models.CharField(max_length=64, blank=True, db_index=True)
+    error_message = models.TextField(blank=True, default="")
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "kind", "status"]),
+            models.Index(fields=["organization", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} {self.pk} - {self.organization.name}"
+
+
+class DataMigrationItem(models.Model):
+    job = models.ForeignKey(
+        DataMigrationJob,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    external_id = models.CharField(max_length=255)
+    object_type = models.CharField(max_length=80)
+    object_id = models.PositiveBigIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=20, default="IMPORTED")
+    message = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job", "external_id"],
+                name="unique_data_migration_item",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["job", "object_type"]),
+        ]
