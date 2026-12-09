@@ -6,6 +6,7 @@ from apps.documents.models import (
     DocumentAIProcessingHistory,
     DocumentAttachment,
     DocumentAttachmentVersion,
+    DocumentRetentionPolicy,
 )
 
 
@@ -15,6 +16,21 @@ class DocumentBundleAdmin(admin.ModelAdmin):
     search_fields = ["name", "request__title", "request__organization__name"]
     readonly_fields = ["created_at", "attachment_count"]
     autocomplete_fields = ["request", "created_by"]
+
+
+@admin.register(DocumentRetentionPolicy)
+class DocumentRetentionPolicyAdmin(admin.ModelAdmin):
+    list_display = [
+        "organization",
+        "retention_days",
+        "quarantine_retention_days",
+        "is_active",
+        "updated_at",
+    ]
+    list_filter = ["is_active"]
+    autocomplete_fields = ["organization"]
+
+
 @admin.register(DocumentAttachment)
 class DocumentAttachmentAdmin(admin.ModelAdmin):
     list_display = [

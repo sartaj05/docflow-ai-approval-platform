@@ -1,19 +1,28 @@
 import tempfile
+from io import BytesIO
 from unittest.mock import patch
 from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from django.urls import reverse
 
 from apps.accounts.models import User, UserRole
-from apps.approvals.models import DocumentRequest
-from apps.documents.models import AIReviewStatus, DocumentAttachment, DocumentBundle, VirusScanStatus
+from apps.approvals.models import DocumentRequest, RequestStatus
+from apps.documents.models import (
+    AIReviewStatus,
+    DocumentAttachment,
+    DocumentBundle,
+    DocumentRetentionPolicy,
+    VirusScanStatus,
+)
 from apps.documents.forms import DocumentAttachmentUploadForm, DocumentReplaceForm
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.ocr_service import get_ocr_language
 from apps.documents.services.translation import translate_document_text
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
+from apps.documents.services.storage import local_file_path
 from apps.documents.services.word_extractor import (
     extract_text_from_doc,
     extract_text_from_docx,
@@ -21,6 +30,7 @@ from apps.documents.services.word_extractor import (
 from apps.documents.tasks import (
     process_document_attachment_task,
     queue_document_processing,
+    cleanup_document_retention_task,
 )
 from apps.organizations.models import Organization
 
@@ -266,6 +276,84 @@ class AntivirusScanTests(TestCase):
 
         self.attachment.refresh_from_db()
         self.assertEqual(self.attachment.virus_scan_status, VirusScanStatus.INFECTED)
+
+
+class DocumentRetentionTests(TestCase):
+    def test_storage_adapter_materializes_remote_files_for_scanners(self):
+        class RemoteFile:
+            name = "approval_documents/remote.pdf"
+
+            @property
+            def path(self):
+                raise NotImplementedError
+
+            def open(self, _mode):
+                return BytesIO(b"remote document")
+
+        with local_file_path(RemoteFile()) as path:
+            with open(path, "rb") as file_handle:
+                self.assertEqual(file_handle.read(), b"remote document")
+
+    def test_cleanup_purges_expired_terminal_document_bytes(self):
+        organization = Organization.objects.create(
+            name="Retention Org",
+            email="retention@example.com",
+        )
+        request = DocumentRequest.objects.create(
+            organization=organization,
+            title="Expired request",
+            status=RequestStatus.APPROVED,
+        )
+        attachment = DocumentAttachment.objects.create(
+            request=request,
+            file=SimpleUploadedFile("expired.pdf", b"%PDF-expired"),
+            original_filename="expired.pdf",
+            file_type="pdf",
+            file_size=12,
+            virus_scan_status=VirusScanStatus.CLEAN,
+        )
+        DocumentRetentionPolicy.objects.create(
+            organization=organization,
+            retention_days=1,
+        )
+        old = timezone.now() - timezone.timedelta(days=2)
+        DocumentAttachment.objects.filter(pk=attachment.pk).update(created_at=old)
+
+        result = cleanup_document_retention_task.run()
+
+        attachment.refresh_from_db()
+        self.assertEqual(result["retention"], 1)
+        self.assertIsNotNone(attachment.storage_purged_at)
+        self.assertFalse(attachment.file)
+
+    def test_cleanup_purges_old_quarantined_bytes(self):
+        organization = Organization.objects.create(
+            name="Quarantine Org",
+            email="quarantine@example.com",
+        )
+        request = DocumentRequest.objects.create(
+            organization=organization,
+            title="Quarantined request",
+        )
+        attachment = DocumentAttachment.objects.create(
+            request=request,
+            file=SimpleUploadedFile("infected.pdf", b"%PDF-infected"),
+            original_filename="infected.pdf",
+            file_type="pdf",
+            file_size=13,
+            virus_scan_status=VirusScanStatus.INFECTED,
+            virus_scanned_at=timezone.now() - timezone.timedelta(days=31),
+        )
+        DocumentRetentionPolicy.objects.create(
+            organization=organization,
+            quarantine_retention_days=30,
+        )
+
+        result = cleanup_document_retention_task.run()
+
+        attachment.refresh_from_db()
+        self.assertEqual(result["quarantined"], 1)
+        self.assertFalse(attachment.file)
 
 
 class DocumentBundleTests(TestCase):

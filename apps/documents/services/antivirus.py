@@ -5,6 +5,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.documents.models import DocumentAttachment, VirusScanStatus
+from apps.documents.services.storage import local_file_path
 
 
 class MalwareDetectedError(Exception):
@@ -49,7 +50,8 @@ def scan_attachment(attachment):
     attachment.virus_scan_message = "Scanning document."
     attachment.save(update_fields=["virus_scan_status", "virus_scan_message"])
 
-    result = scan_document_file(attachment.file.path)
+    with local_file_path(attachment.file) as file_path:
+        result = scan_document_file(file_path)
     attachment.virus_scan_status = result["status"]
     attachment.virus_scan_message = result["message"]
     attachment.virus_scanned_at = timezone.now()

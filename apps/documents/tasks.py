@@ -1,16 +1,25 @@
 import logging
+from datetime import timedelta
 
 from celery import shared_task
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.documents.models import DocumentAttachment, ProcessingStatus, VirusScanStatus
+from apps.documents.models import (
+    DocumentAttachment,
+    DocumentRetentionPolicy,
+    ProcessingStatus,
+    VirusScanStatus,
+)
 from apps.documents.services.ai_processor import process_attachment_with_ai
 from apps.documents.services.ai_reprocessor import rerun_ai_for_attachment
 from apps.documents.services.document_processor import process_document_file
 from apps.documents.services.antivirus import MalwareDetectedError, scan_attachment
 from apps.documents.services.translation import translate_document_text
+from apps.documents.services.storage import local_file_path
+from apps.approvals.models import RequestStatus
 
 logger = logging.getLogger(__name__)
 
@@ -103,11 +112,12 @@ def process_document_attachment_task(self, attachment_id):
                 "error": str(exc),
             }
 
-        processing = process_document_file(
-            file_path=attachment.file.path,
-            filename=attachment.original_filename,
-            language=attachment.ocr_language,
-        )
+        with local_file_path(attachment.file) as file_path:
+            processing = process_document_file(
+                file_path=file_path,
+                filename=attachment.original_filename,
+                language=attachment.ocr_language,
+            )
         attachment.extracted_text = processing.get("text", "") or ""
         attachment.ocr_used = processing.get("ocr_used", False)
         attachment.ocr_confidence = processing.get("ocr_confidence")
@@ -271,3 +281,77 @@ def queue_ai_reprocessing(attachment_id, processed_by_id=None):
             f"Unable to queue AI processing: {exc}",
         )
         return None
+
+
+def _purge_attachment_file(attachment, reason):
+    if attachment.file:
+        attachment.file.delete(save=False)
+    attachment.file = ""
+    attachment.storage_purged_at = timezone.now()
+    attachment.processing_error = reason
+    attachment.save(update_fields=["file", "storage_purged_at", "processing_error"])
+
+
+@shared_task
+def cleanup_document_retention_task():
+    """Remove expired document bytes while retaining audit metadata."""
+
+    now = timezone.now()
+    terminal_statuses = {
+        RequestStatus.APPROVED,
+        RequestStatus.REJECTED,
+        RequestStatus.CANCELLED,
+    }
+    purged = 0
+    quarantined = 0
+    retained = 0
+    candidates = DocumentAttachment.objects.select_related(
+        "request",
+        "request__organization",
+        "request__organization__document_retention_policy",
+    ).filter(storage_purged_at__isnull=True)
+    for attachment in candidates.iterator():
+        policy = getattr(
+            attachment.request.organization,
+            "document_retention_policy",
+            None,
+        )
+        retention_days = (
+            policy.retention_days
+            if policy and policy.is_active
+            else getattr(settings, "DOCUMENT_RETENTION_DAYS", 365)
+        )
+        quarantine_days = (
+            policy.quarantine_retention_days
+            if policy and policy.is_active
+            else getattr(settings, "QUARANTINE_RETENTION_DAYS", 30)
+        )
+        if (
+            attachment.virus_scan_status == VirusScanStatus.INFECTED
+            and attachment.virus_scanned_at
+            and attachment.virus_scanned_at <= now - timedelta(days=quarantine_days)
+        ):
+            try:
+                _purge_attachment_file(
+                    attachment,
+                    "File bytes purged after quarantine retention expired.",
+                )
+                purged += 1
+                quarantined += 1
+            except Exception:
+                logger.exception("Unable to purge quarantined attachment %s", attachment.pk)
+            continue
+        if (
+            attachment.request.status in terminal_statuses
+            and attachment.created_at <= now - timedelta(days=retention_days)
+        ):
+            try:
+                _purge_attachment_file(
+                    attachment,
+                    "File bytes purged after document retention expired.",
+                )
+                purged += 1
+                retained += 1
+            except Exception:
+                logger.exception("Unable to purge expired attachment %s", attachment.pk)
+    return {"purged": purged, "quarantined": quarantined, "retention": retained}

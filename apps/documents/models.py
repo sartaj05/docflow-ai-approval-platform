@@ -285,6 +285,8 @@ class DocumentAttachment(models.Model):
 
     virus_scanned_at = models.DateTimeField(blank=True, null=True)
 
+    storage_purged_at = models.DateTimeField(blank=True, null=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -344,6 +346,21 @@ class DocumentAttachment(models.Model):
     @property
     def total_versions(self):
         return self.versions.count() + 1
+
+
+class DocumentRetentionPolicy(models.Model):
+    organization = models.OneToOneField(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="document_retention_policy",
+    )
+    retention_days = models.PositiveIntegerField(default=365)
+    quarantine_retention_days = models.PositiveIntegerField(default=30)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Document retention for {self.organization}"
     
     
 from django.conf import settings

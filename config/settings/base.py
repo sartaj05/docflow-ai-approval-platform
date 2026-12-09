@@ -369,6 +369,10 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_ENABLE_UTC = True
 CELERY_BEAT_SCHEDULE = {
+    "cleanup-document-retention": {
+        "task": "apps.documents.tasks.cleanup_document_retention_task",
+        "schedule": crontab(hour=3, minute=0),
+    },
     "run-sla-monitor": {
         "task": "apps.notifications.tasks.run_sla_monitor_task",
         "schedule": crontab(minute="*/5"),
@@ -447,6 +451,13 @@ SSO_ALLOWED_REDIRECT_URIS = config(
 SSO_DEFAULT_REDIRECT_URI = config(
     "SSO_DEFAULT_REDIRECT_URI",
     default="docflow://auth/callback",
+)
+
+DOCUMENT_RETENTION_DAYS = config("DOCUMENT_RETENTION_DAYS", default=365, cast=int)
+QUARANTINE_RETENTION_DAYS = config(
+    "QUARANTINE_RETENTION_DAYS",
+    default=30,
+    cast=int,
 )
 
 AI_REVIEW_CONFIDENCE_THRESHOLD = config(
