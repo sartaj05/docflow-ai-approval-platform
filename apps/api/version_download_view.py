@@ -10,6 +10,7 @@ from apps.api.permissions import HasActiveWorkspace
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.documents.models import DocumentAttachmentVersion
+from apps.documents.models import VirusScanStatus
 
 
 class AttachmentVersionDownloadAPIView(APIView):
@@ -26,6 +27,17 @@ class AttachmentVersionDownloadAPIView(APIView):
         ).first()
         if not version or not version.file:
             return Response({"detail": "Version file not found."}, status=404)
+        if version.virus_scan_status != VirusScanStatus.CLEAN:
+            return Response(
+                {
+                    "detail": (
+                        "This document version is unavailable until virus "
+                        "scanning completes successfully."
+                    ),
+                    "virus_scan_status": version.virus_scan_status,
+                },
+                status=423,
+            )
         create_audit_log(
             request=request,
             organization=attachment.request.organization,

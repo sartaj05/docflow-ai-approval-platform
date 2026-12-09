@@ -70,6 +70,7 @@ class ProtectedDocumentDownloadTests(TestCase):
             original_filename="private.txt",
             file_type="txt",
             file_size=25,
+            virus_scan_status=VirusScanStatus.CLEAN,
         )
 
     def tearDown(self):
@@ -89,6 +90,17 @@ class ProtectedDocumentDownloadTests(TestCase):
 
     def test_other_organization_cannot_download_attachment(self):
         self.client.force_login(self.other_user)
+
+        response = self.client.get(
+            reverse("documents:attachment_download", args=[self.attachment.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_unscanned_attachment_cannot_be_downloaded(self):
+        self.attachment.virus_scan_status = VirusScanStatus.PENDING
+        self.attachment.save(update_fields=["virus_scan_status"])
+        self.client.force_login(self.user)
 
         response = self.client.get(
             reverse("documents:attachment_download", args=[self.attachment.pk])

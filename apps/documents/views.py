@@ -389,8 +389,10 @@ def attachment_download(request, pk):
 
     if not attachment.file:
         raise Http404("The requested document is not available.")
-    if attachment.virus_scan_status == VirusScanStatus.INFECTED:
-        raise Http404("The requested document is quarantined.")
+    if attachment.virus_scan_status != VirusScanStatus.CLEAN:
+        raise Http404(
+            "The requested document is unavailable until virus scanning completes."
+        )
 
     create_audit_log(
         request=request,
@@ -783,6 +785,10 @@ def attachment_version_download(request, pk, version_pk):
 
     if not version.file:
         raise Http404("The requested document version is not available.")
+    if version.virus_scan_status != VirusScanStatus.CLEAN:
+        raise Http404(
+            "The requested document version is unavailable until virus scanning completes."
+        )
 
     create_audit_log(
         request=request,

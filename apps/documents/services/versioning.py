@@ -7,6 +7,7 @@ from django.db import transaction
 from apps.documents.models import (
     DocumentAttachmentVersion,
     ProcessingStatus,
+    VirusScanStatus,
     calculate_file_sha256,
 )
 
@@ -75,6 +76,9 @@ def create_attachment_snapshot(
         risk_notes=attachment.risk_notes,
         processing_error=attachment.processing_error,
         ai_processed=attachment.ai_processed,
+        virus_scan_status=attachment.virus_scan_status,
+        virus_scan_message=attachment.virus_scan_message,
+        virus_scanned_at=attachment.virus_scanned_at,
         replaced_by=user,
         change_note=change_note,
         is_current_snapshot=is_current_snapshot,
@@ -138,6 +142,9 @@ def replace_attachment_file(
     attachment.processing_started_at = None
     attachment.processing_finished_at = None
     attachment.processing_attempts = 0
+    attachment.virus_scan_status = VirusScanStatus.PENDING
+    attachment.virus_scan_message = "Awaiting virus scan."
+    attachment.virus_scanned_at = None
 
     attachment.save(
         update_fields=[
@@ -161,6 +168,9 @@ def replace_attachment_file(
             "processing_started_at",
             "processing_finished_at",
             "processing_attempts",
+            "virus_scan_status",
+            "virus_scan_message",
+            "virus_scanned_at",
         ]
     )
 
@@ -216,6 +226,9 @@ def rollback_attachment_to_version(
     attachment.processing_started_at = None
     attachment.processing_finished_at = None
     attachment.processing_attempts = 0
+    attachment.virus_scan_status = VirusScanStatus.PENDING
+    attachment.virus_scan_message = "Awaiting virus scan."
+    attachment.virus_scanned_at = None
 
     attachment.save(
         update_fields=[
@@ -242,6 +255,9 @@ def rollback_attachment_to_version(
             "processing_started_at",
             "processing_finished_at",
             "processing_attempts",
+            "virus_scan_status",
+            "virus_scan_message",
+            "virus_scanned_at",
         ]
     )
 

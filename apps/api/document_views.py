@@ -307,8 +307,17 @@ class AttachmentDownloadView(APIView):
         )
         if not attachment or not scoped_requests(request.user).filter(pk=attachment.request_id).exists():
             return Response({"detail": "Not found."}, status=404)
-        if attachment.virus_scan_status == VirusScanStatus.INFECTED:
-            return Response({"detail": "This document is quarantined."}, status=423)
+        if attachment.virus_scan_status != VirusScanStatus.CLEAN:
+            return Response(
+                {
+                    "detail": (
+                        "This document is unavailable until virus scanning "
+                        "completes successfully."
+                    ),
+                    "virus_scan_status": attachment.virus_scan_status,
+                },
+                status=423,
+            )
 
         create_audit_log(
             request=request,

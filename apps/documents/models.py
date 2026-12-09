@@ -417,6 +417,17 @@ class DocumentAttachmentVersion(models.Model):
 
     ai_processed = models.BooleanField(default=False)
 
+    virus_scan_status = models.CharField(
+        max_length=20,
+        choices=VirusScanStatus.choices,
+        default=VirusScanStatus.PENDING,
+        db_index=True,
+    )
+
+    virus_scan_message = models.TextField(blank=True)
+
+    virus_scanned_at = models.DateTimeField(blank=True, null=True)
+
     replaced_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
