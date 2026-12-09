@@ -6,6 +6,7 @@ import '../../approvals/data/approvals_repository.dart';
 import '../../documents/data/documents_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../reports/data/reports_repository.dart';
+import '../../search/data/search_repository.dart';
 import '../data/auth_repository.dart';
 import '../../requests/data/requests_repository.dart';
 import 'login_page.dart';
@@ -66,6 +67,10 @@ class _AuthGateState extends State<AuthGate> {
           apiClient: widget.repository.apiClient,
           token: session.token,
           profile: session.profile,
+        ),
+        searchRepository: SearchRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
         ),
       );
     }

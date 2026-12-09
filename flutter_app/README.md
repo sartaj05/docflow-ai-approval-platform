@@ -15,6 +15,7 @@ This folder contains the new Flutter client for the existing Django approval pla
 - Reports dashboard with role-scoped summary metrics, filters, turnaround/SLA analytics, department performance, risk trends, and CSV exports.
 - Administration workspace with profile settings, workflow and department visibility, and policy simulation.
 - Request detail watcher controls with active watcher lists and per-request notification preferences.
+- Global search with suggestions, module/status/risk/date filters, and reusable saved filters.
 - Placeholder destinations for search and administration.
 
 ## Run locally

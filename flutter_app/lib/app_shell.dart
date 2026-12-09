@@ -11,6 +11,8 @@ import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/reports/presentation/reports_page.dart';
+import 'features/search/data/search_repository.dart';
+import 'features/search/presentation/search_page.dart';
 import 'features/requests/data/requests_repository.dart';
 import 'features/requests/presentation/requests_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
@@ -27,6 +29,7 @@ class AppShell extends StatefulWidget {
     this.notificationsRepository,
     this.reportsRepository,
     this.adminRepository,
+    this.searchRepository,
   });
 
   final String? displayName;
@@ -38,6 +41,7 @@ class AppShell extends StatefulWidget {
   final NotificationsRepository? notificationsRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
+  final SearchRepository? searchRepository;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -122,6 +126,17 @@ class _AppShellState extends State<AppShell> {
             'Workspace options, policies, delegations, and profile settings.',
         backendPath: 'GET /workflows/, /departments/, /policies/',
         icon: Icons.settings_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Search',
+      icon: Icons.search_outlined,
+      selectedIcon: Icons.search,
+      page: PlaceholderPage(
+        title: 'Search',
+        description: 'Search authorized records and reuse saved filters.',
+        backendPath: 'GET /search/ and /search/saved-filters/',
+        icon: Icons.search_outlined,
       ),
     ),
   ];
@@ -312,6 +327,18 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.settings_outlined,
         selectedIcon: Icons.settings,
         page: AdminPage(repository: adminRepository),
+      );
+    }
+    final searchRepository = widget.searchRepository;
+    if (searchRepository != null) {
+      final searchIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Search',
+      );
+      destinations[searchIndex] = _Destination(
+        label: 'Search',
+        icon: Icons.search_outlined,
+        selectedIcon: Icons.search,
+        page: SearchPage(repository: searchRepository),
       );
     }
     return destinations;

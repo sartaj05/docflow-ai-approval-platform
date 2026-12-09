@@ -392,6 +392,79 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> search({
+    required String token,
+    Map<String, String> filters = const {},
+  }) async {
+    final response = await _client.get(
+      _endpoint('search/', queryParameters: filters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSearchSuggestions({
+    required String token,
+    required String query,
+  }) async {
+    final response = await _client.get(
+      _endpoint('search/suggestions/', queryParameters: {'q': query}),
+      headers: _tokenHeaders(token),
+    );
+    final decoded = _decodeMap(response)['suggestions'];
+    return decoded is List
+        ? decoded.whereType<Map<String, dynamic>>().toList(growable: false)
+        : const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSavedSearchFilters(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('search/saved-filters/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createSavedSearchFilter({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('search/saved-filters/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateSavedSearchFilter({
+    required String token,
+    required int filterId,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('search/saved-filters/$filterId/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> deleteSavedSearchFilter({
+    required String token,
+    required int filterId,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('search/saved-filters/$filterId/'),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
   Future<List<Map<String, dynamic>>> fetchAttachments({
     required String token,
     required int requestId,
