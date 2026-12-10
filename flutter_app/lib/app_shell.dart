@@ -8,6 +8,8 @@ import 'features/admin/data/admin_repository.dart';
 import 'features/admin/presentation/admin_page.dart';
 import 'features/approvals/data/approvals_repository.dart';
 import 'features/approvals/presentation/approval_inbox_page.dart';
+import 'features/audit/data/audit_repository.dart';
+import 'features/audit/presentation/audit_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/documents/data/documents_repository.dart';
 import 'features/documents/presentation/document_manager_page.dart';
@@ -34,6 +36,7 @@ class AppShell extends StatefulWidget {
     this.approvalsRepository,
     this.documentsRepository,
     this.notificationsRepository,
+    this.auditRepository,
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
@@ -50,6 +53,7 @@ class AppShell extends StatefulWidget {
   final ApprovalsRepository? approvalsRepository;
   final DocumentsRepository? documentsRepository;
   final NotificationsRepository? notificationsRepository;
+  final AuditRepository? auditRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
@@ -172,6 +176,18 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.search_outlined,
       ),
     ),
+    const _Destination(
+      label: 'Audit logs',
+      icon: Icons.history_outlined,
+      selectedIcon: Icons.history,
+      page: PlaceholderPage(
+        title: 'Audit logs',
+        description: 'Review organization activity and verify the audit chain.',
+        backendPath:
+            'GET /audit-logs/, /audit-logs/verify/, /audit-logs/export/',
+        icon: Icons.history_outlined,
+      ),
+    ),
   ];
 
   @override
@@ -195,111 +211,114 @@ class _AppShellState extends State<AppShell> {
           label: l10n.workspaceLabel,
           child: LayoutBuilder(
             builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 960;
-        final selected = destinations[_selectedIndex];
+              final isWide = constraints.maxWidth >= 960;
+              final selected = destinations[_selectedIndex];
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Row(
-              children: [
-                const Icon(Icons.account_tree_outlined),
-                const SizedBox(width: 10),
-                Text(
-                  isWide ? l10n.appTitle : selected.label,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ],
-            ),
-            actions: [
-              if (widget.displayName != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Center(
-                    child: Text(
-                      widget.displayName!,
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
+              return Scaffold(
+                appBar: AppBar(
+                  title: Row(
+                    children: [
+                      const Icon(Icons.account_tree_outlined),
+                      const SizedBox(width: 10),
+                      Text(
+                        isWide ? l10n.appTitle : selected.label,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ],
                   ),
-                ),
-              if (isWide)
-                Padding(
-                  padding: const EdgeInsets.only(right: 20),
-                  child: Center(
-                    child: Text(
-                      'API v1',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  ),
-                ),
-              if (widget.onLocaleChanged != null)
-                PopupMenuButton<Locale>(
-                  tooltip: l10n.language,
-                  icon: const Icon(Icons.language),
-                  onSelected: widget.onLocaleChanged,
-                  itemBuilder: (context) => [
-                    for (final locale in AppLocalizations.supportedLocales)
-                      PopupMenuItem<Locale>(
-                        value: locale,
-                        child: Text(locale.languageCode.toUpperCase()),
+                  actions: [
+                    if (widget.displayName != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Center(
+                          child: Text(
+                            widget.displayName!,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ),
+                      ),
+                    if (isWide)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 20),
+                        child: Center(
+                          child: Text(
+                            'API v1',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ),
+                      ),
+                    if (widget.onLocaleChanged != null)
+                      PopupMenuButton<Locale>(
+                        tooltip: l10n.language,
+                        icon: const Icon(Icons.language),
+                        onSelected: widget.onLocaleChanged,
+                        itemBuilder: (context) => [
+                          for (final locale
+                              in AppLocalizations.supportedLocales)
+                            PopupMenuItem<Locale>(
+                              value: locale,
+                              child: Text(locale.languageCode.toUpperCase()),
+                            ),
+                        ],
+                      ),
+                    if (widget.onLogout != null)
+                      IconButton(
+                        tooltip: l10n.signOut,
+                        onPressed: widget.onLogout,
+                        icon: const Icon(Icons.logout),
                       ),
                   ],
                 ),
-              if (widget.onLogout != null)
-                IconButton(
-                  tooltip: l10n.signOut,
-                  onPressed: widget.onLogout,
-                  icon: const Icon(Icons.logout),
-                ),
-            ],
-          ),
-          body: Row(
-            children: [
-              if (isWide)
-                NavigationRail(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _selectDestination,
-                  labelType: NavigationRailLabelType.all,
-                  backgroundColor: Colors.white,
-                  leading: Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: CircleAvatar(
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer,
-                      child: Icon(
-                        Icons.account_tree_outlined,
-                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                body: Row(
+                  children: [
+                    if (isWide)
+                      NavigationRail(
+                        selectedIndex: _selectedIndex,
+                        onDestinationSelected: _selectDestination,
+                        labelType: NavigationRailLabelType.all,
+                        backgroundColor: Colors.white,
+                        leading: Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: CircleAvatar(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            child: Icon(
+                              Icons.account_tree_outlined,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                        destinations: [
+                          for (final destination in destinations)
+                            NavigationRailDestination(
+                              icon: Icon(destination.icon),
+                              selectedIcon: Icon(destination.selectedIcon),
+                              label: Text(destination.label),
+                            ),
+                        ],
                       ),
-                    ),
-                  ),
-                  destinations: [
-                    for (final destination in destinations)
-                      NavigationRailDestination(
-                        icon: Icon(destination.icon),
-                        selectedIcon: Icon(destination.selectedIcon),
-                        label: Text(destination.label),
-                      ),
+                    Expanded(child: selected.page),
                   ],
                 ),
-              Expanded(child: selected.page),
-            ],
-          ),
-          bottomNavigationBar: isWide
-              ? null
-              : NavigationBar(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _selectDestination,
-                  destinations: [
-                    for (final destination in destinations)
-                      NavigationDestination(
-                        key: ValueKey('nav-${destination.label}'),
-                        icon: Icon(destination.icon),
-                        selectedIcon: Icon(destination.selectedIcon),
-                        label: destination.label,
+                bottomNavigationBar: isWide
+                    ? null
+                    : NavigationBar(
+                        selectedIndex: _selectedIndex,
+                        onDestinationSelected: _selectDestination,
+                        destinations: [
+                          for (final destination in destinations)
+                            NavigationDestination(
+                              key: ValueKey('nav-${destination.label}'),
+                              icon: Icon(destination.icon),
+                              selectedIcon: Icon(destination.selectedIcon),
+                              label: destination.label,
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-        );
+              );
             },
           ),
         ),
@@ -468,6 +487,18 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.search_outlined,
         selectedIcon: Icons.search,
         page: SearchPage(repository: searchRepository),
+      );
+    }
+    final auditRepository = widget.auditRepository;
+    if (auditRepository != null) {
+      final auditIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Audit logs',
+      );
+      destinations[auditIndex] = _Destination(
+        label: 'Audit logs',
+        icon: Icons.history_outlined,
+        selectedIcon: Icons.history,
+        page: AuditPage(repository: auditRepository),
       );
     }
     return destinations;
