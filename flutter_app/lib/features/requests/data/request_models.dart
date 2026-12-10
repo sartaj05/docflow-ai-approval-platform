@@ -262,6 +262,35 @@ class ElectronicSignature {
   }
 }
 
+class ExternalSignatureEnvelope {
+  const ExternalSignatureEnvelope({
+    required this.id,
+    required this.provider,
+    required this.externalId,
+    required this.status,
+    required this.signingUrl,
+    required this.lastSyncedAt,
+  });
+
+  final int id;
+  final String provider;
+  final String externalId;
+  final String status;
+  final String signingUrl;
+  final DateTime? lastSyncedAt;
+
+  factory ExternalSignatureEnvelope.fromJson(Map<String, dynamic> json) {
+    return ExternalSignatureEnvelope(
+      id: _asInt(json['id']),
+      provider: _asString(json['provider']),
+      externalId: _asString(json['external_id']),
+      status: _asString(json['status']),
+      signingUrl: _asString(json['signing_url']),
+      lastSyncedAt: _asDateTime(json['last_synced_at']),
+    );
+  }
+}
+
 class WorkflowOption {
   const WorkflowOption({
     required this.id,

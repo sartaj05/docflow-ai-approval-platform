@@ -243,6 +243,33 @@ class RequestsRepository {
     return ElectronicSignature.fromJson(response);
   }
 
+  Future<ExternalSignatureEnvelope?> fetchSignatureEnvelope(
+    int requestId,
+  ) async {
+    try {
+      final response = await apiClient.fetchSignatureEnvelope(
+        token: token,
+        requestId: requestId,
+      );
+      return ExternalSignatureEnvelope.fromJson(response);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<ExternalSignatureEnvelope> sendSignatureEnvelope({
+    required int requestId,
+    required int providerConfigId,
+  }) async {
+    final response = await apiClient.sendSignatureEnvelope(
+      token: token,
+      requestId: requestId,
+      providerConfigId: providerConfigId,
+    );
+    return ExternalSignatureEnvelope.fromJson(response);
+  }
+
   Future<WatchState> setWatching({
     required int requestId,
     required bool watching,

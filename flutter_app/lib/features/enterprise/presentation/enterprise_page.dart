@@ -63,6 +63,9 @@ class _EnterprisePageState extends State<EnterprisePage> {
                     onToggleUser: _toggleUser,
                     onResetUserPassword: _resetUserPassword,
                     onAddProvider: _addProvider,
+                    onAddSignatureProvider: _canManageUsers
+                        ? _addSignatureProvider
+                        : null,
                     onIssueScim: _issueScim,
                     onRevokeScim: _revokeScim,
                     onAddWebhook: _addWebhook,
@@ -196,6 +199,24 @@ class _EnterprisePageState extends State<EnterprisePage> {
       );
       _reload();
       _showMessage('SSO provider added.');
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
+  }
+
+  Future<void> _addSignatureProvider() async {
+    final values = await _showSignatureProviderDialog();
+    if (values == null) return;
+    try {
+      await widget.repository.createSignatureProvider(
+        provider: values['provider']!,
+        name: values['name']!,
+        apiBaseUrl: values['api_base_url']!,
+        accessToken: values['access_token']!,
+        accountId: values['account_id'],
+      );
+      _reload();
+      _showMessage('Signature provider added.');
     } catch (error) {
       _showMessage(error.toString(), isError: true);
     }
@@ -350,6 +371,34 @@ class _EnterprisePageState extends State<EnterprisePage> {
     return result;
   }
 
+  Future<Map<String, String>?> _showSignatureProviderDialog() async {
+    final controllers = {
+      'provider': TextEditingController(text: 'DOCUSIGN'),
+      'name': TextEditingController(),
+      'api_base_url': TextEditingController(),
+      'account_id': TextEditingController(),
+      'access_token': TextEditingController(),
+    };
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _FieldDialog(
+        title: 'Add signature provider',
+        fields: controllers,
+        labels: const {
+          'provider': 'Provider (DOCUSIGN or ADOBE_SIGN)',
+          'name': 'Configuration name',
+          'api_base_url': 'API base URL',
+          'account_id': 'Account ID (optional)',
+          'access_token': 'Access token',
+        },
+      ),
+    );
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+    return result;
+  }
+
   Future<Map<String, String>?> _showUserDialog() async {
     final controllers = {
       'username': TextEditingController(),
@@ -411,6 +460,7 @@ class _EnterpriseContent extends StatelessWidget {
     required this.onToggleUser,
     required this.onResetUserPassword,
     required this.onAddProvider,
+    required this.onAddSignatureProvider,
     required this.onIssueScim,
     required this.onRevokeScim,
     required this.onAddWebhook,
@@ -424,6 +474,7 @@ class _EnterpriseContent extends StatelessWidget {
   final ValueChanged<EnterpriseUser> onToggleUser;
   final ValueChanged<EnterpriseUser> onResetUserPassword;
   final VoidCallback onAddProvider;
+  final VoidCallback? onAddSignatureProvider;
   final VoidCallback onIssueScim;
   final ValueChanged<ScimTokenSummary> onRevokeScim;
   final VoidCallback onAddWebhook;
@@ -506,6 +557,40 @@ class _EnterpriseContent extends StatelessWidget {
                             _humanize(user.role),
                             if (user.department != null) user.department!,
                           ].join(' • '),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 14),
+        _EnterpriseSection(
+          title: 'External signatures',
+          icon: Icons.draw_outlined,
+          action: onAddSignatureProvider == null
+              ? null
+              : OutlinedButton.icon(
+                  onPressed: onAddSignatureProvider,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add provider'),
+                ),
+          child: workspace.signatureProviders.isEmpty
+              ? const Text('No external signature providers configured.')
+              : Column(
+                  children: [
+                    for (final provider in workspace.signatureProviders)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.verified_user_outlined),
+                        title: Text(provider.name),
+                        subtitle: Text(
+                          '${provider.provider} · Config #${provider.id} · ${provider.apiBaseUrl}',
+                        ),
+                        trailing: Chip(
+                          label: Text(
+                            provider.accessTokenConfigured
+                                ? 'Configured'
+                                : 'Missing token',
+                          ),
                         ),
                       ),
                   ],

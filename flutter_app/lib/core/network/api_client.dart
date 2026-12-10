@@ -323,6 +323,62 @@ class ApiClient {
     );
   }
 
+  Future<List<Map<String, dynamic>>> fetchSignatureProviders(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('signatures/providers/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createSignatureProvider({
+    required String token,
+    required String provider,
+    required String name,
+    required String apiBaseUrl,
+    required String accessToken,
+    String? accountId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('signatures/providers/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'provider': provider,
+        'name': name,
+        'api_base_url': apiBaseUrl,
+        'access_token': accessToken,
+        if (accountId != null && accountId.isNotEmpty) 'account_id': accountId,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchSignatureEnvelope({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/signature/provider/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> sendSignatureEnvelope({
+    required String token,
+    required int requestId,
+    required int providerConfigId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/signature/provider/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'provider_config_id': providerConfigId}),
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> _signatureAction({
     required String token,
     required int requestId,

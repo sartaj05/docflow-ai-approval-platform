@@ -605,6 +605,11 @@ class _RequestDetailContent extends StatelessWidget {
                     requestId: request.id,
                     currentUserId: currentUserId,
                   ),
+                  const SizedBox(height: 16),
+                  _ExternalSignatureCard(
+                    repository: watchRepository,
+                    requestId: request.id,
+                  ),
                 ],
                 const SizedBox(height: 16),
                 RequestWatchCard(
@@ -1126,6 +1131,172 @@ class _SignatureDeclineDialogState extends State<_SignatureDeclineDialog> {
         ),
       ],
     );
+  }
+}
+
+class _ExternalSignatureCard extends StatefulWidget {
+  const _ExternalSignatureCard({
+    required this.repository,
+    required this.requestId,
+  });
+
+  final RequestsRepository repository;
+  final int requestId;
+
+  @override
+  State<_ExternalSignatureCard> createState() => _ExternalSignatureCardState();
+}
+
+class _ExternalSignatureCardState extends State<_ExternalSignatureCard> {
+  late Future<ExternalSignatureEnvelope?> _envelopeFuture;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _envelopeFuture = widget.repository.fetchSignatureEnvelope(
+      widget.requestId,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: FutureBuilder<ExternalSignatureEnvelope?>(
+          future: _envelopeFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return Text(_errorMessage(snapshot.error));
+            }
+            final envelope = snapshot.data;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.cloud_upload_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'External signature provider',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (envelope != null)
+                      Chip(label: Text(_humanize(envelope.status))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (envelope == null) ...[
+                  const Text(
+                    'No external provider envelope has been sent for this request.',
+                  ),
+                  const SizedBox(height: 14),
+                ] else ...[
+                  _DetailRow(label: 'Provider', value: envelope.provider),
+                  _DetailRow(label: 'External ID', value: envelope.externalId),
+                  if (envelope.signingUrl.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Signing URL',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(envelope.signingUrl),
+                  ],
+                  const SizedBox(height: 14),
+                ],
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _sendEnvelope,
+                  icon: _busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_outlined),
+                  label: Text(
+                    envelope == null ? 'Send to provider' : 'Send again',
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendEnvelope() async {
+    final providerId = await _showProviderIdDialog();
+    if (providerId == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final envelope = await widget.repository.sendSignatureEnvelope(
+        requestId: widget.requestId,
+        providerConfigId: providerId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _envelopeFuture = Future.value(envelope);
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Signature envelope sent.')));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_errorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
+
+  Future<int?> _showProviderIdDialog() async {
+    final controller = TextEditingController();
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Choose signature provider'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Provider configuration ID',
+            helperText: 'Use the ID shown in Enterprise > External signatures.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = int.tryParse(controller.text.trim());
+              if (value != null && value > 0) Navigator.pop(context, value);
+            },
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
   }
 }
 

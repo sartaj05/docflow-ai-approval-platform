@@ -42,6 +42,9 @@ void main() {
           200,
         );
       }
+      if (path.endsWith('/signatures/providers/')) {
+        return http.Response('[]', 200);
+      }
       if (path.endsWith('/identity/scim-tokens/')) {
         return http.Response(
           jsonEncode([

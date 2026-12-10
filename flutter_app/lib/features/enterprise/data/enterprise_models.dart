@@ -62,6 +62,38 @@ class IdentityProviderConfig {
   }
 }
 
+class SignatureProviderConfig {
+  const SignatureProviderConfig({
+    required this.id,
+    required this.provider,
+    required this.name,
+    required this.apiBaseUrl,
+    required this.accountId,
+    required this.isActive,
+    required this.accessTokenConfigured,
+  });
+
+  final int id;
+  final String provider;
+  final String name;
+  final String apiBaseUrl;
+  final String accountId;
+  final bool isActive;
+  final bool accessTokenConfigured;
+
+  factory SignatureProviderConfig.fromJson(Map<String, dynamic> json) {
+    return SignatureProviderConfig(
+      id: _asInt(json['id']),
+      provider: _asString(json['provider']),
+      name: _asString(json['name']),
+      apiBaseUrl: _asString(json['api_base_url']),
+      accountId: _asString(json['account_id']),
+      isActive: json['is_active'] == true,
+      accessTokenConfigured: json['access_token_configured'] == true,
+    );
+  }
+}
+
 class ScimTokenSummary {
   const ScimTokenSummary({
     required this.id,
@@ -209,6 +241,7 @@ class EnterpriseWorkspace {
   const EnterpriseWorkspace({
     required this.users,
     required this.providers,
+    required this.signatureProviders,
     required this.scimTokens,
     required this.webhooks,
     required this.deliveries,
@@ -217,6 +250,7 @@ class EnterpriseWorkspace {
 
   final List<EnterpriseUser> users;
   final List<IdentityProviderConfig> providers;
+  final List<SignatureProviderConfig> signatureProviders;
   final List<ScimTokenSummary> scimTokens;
   final List<EnterpriseWebhook> webhooks;
   final List<WebhookDeliverySummary> deliveries;

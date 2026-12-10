@@ -11,6 +11,7 @@ class EnterpriseRepository {
     final results = await Future.wait<Object?>([
       _safeUsers(),
       _safeProviders(),
+      _safeSignatureProviders(),
       _safeScimTokens(),
       _safeWebhooks(),
       _safeWebhookDeliveries(),
@@ -23,16 +24,19 @@ class EnterpriseRepository {
       providers: (results[1] as List<Map<String, dynamic>>)
           .map(IdentityProviderConfig.fromJson)
           .toList(growable: false),
-      scimTokens: (results[2] as List<Map<String, dynamic>>)
+      signatureProviders: (results[2] as List<Map<String, dynamic>>)
+          .map(SignatureProviderConfig.fromJson)
+          .toList(growable: false),
+      scimTokens: (results[3] as List<Map<String, dynamic>>)
           .map(ScimTokenSummary.fromJson)
           .toList(growable: false),
-      webhooks: (results[3] as List<Map<String, dynamic>>)
+      webhooks: (results[4] as List<Map<String, dynamic>>)
           .map(EnterpriseWebhook.fromJson)
           .toList(growable: false),
-      deliveries: (results[4] as List<Map<String, dynamic>>)
+      deliveries: (results[5] as List<Map<String, dynamic>>)
           .map(WebhookDeliverySummary.fromJson)
           .toList(growable: false),
-      templates: (results[5] as List<Map<String, dynamic>>)
+      templates: (results[6] as List<Map<String, dynamic>>)
           .map(RequestTemplateSummary.fromJson)
           .toList(growable: false),
     );
@@ -109,6 +113,15 @@ class EnterpriseRepository {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _safeSignatureProviders() async {
+    try {
+      return await apiClient.fetchSignatureProviders(token);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return const [];
+      rethrow;
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _safeWebhooks() async {
     try {
       return await apiClient.fetchWebhookEndpoints(token);
@@ -141,6 +154,23 @@ class EnterpriseRepository {
         'client_id': clientId.trim(),
         'client_secret': clientSecret,
       },
+    );
+  }
+
+  Future<Map<String, dynamic>> createSignatureProvider({
+    required String provider,
+    required String name,
+    required String apiBaseUrl,
+    required String accessToken,
+    String? accountId,
+  }) {
+    return apiClient.createSignatureProvider(
+      token: token,
+      provider: provider,
+      name: name.trim(),
+      apiBaseUrl: apiBaseUrl.trim(),
+      accessToken: accessToken,
+      accountId: accountId?.trim(),
     );
   }
 
