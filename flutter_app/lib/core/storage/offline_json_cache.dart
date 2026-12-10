@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -9,6 +10,10 @@ class OfflineJsonCache {
   final FlutterSecureStorage _storage;
 
   Future<void> write(String key, Map<String, dynamic> value) async {
+    unawaited(_write(key, value));
+  }
+
+  Future<void> _write(String key, Map<String, dynamic> value) async {
     try {
       await _storage.write(key: key, value: jsonEncode(value));
     } catch (_) {
