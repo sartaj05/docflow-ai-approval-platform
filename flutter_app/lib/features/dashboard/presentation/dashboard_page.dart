@@ -177,7 +177,7 @@ class _DashboardContent extends StatelessWidget {
               crossAxisCount: columns,
               crossAxisSpacing: 16,
               mainAxisSpacing: 16,
-              childAspectRatio: columns == 1 ? 3.3 : 1.55,
+              childAspectRatio: columns == 1 ? 2.5 : 1.55,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               children: [

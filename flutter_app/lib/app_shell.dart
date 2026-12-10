@@ -25,6 +25,7 @@ import 'features/search/presentation/search_page.dart';
 import 'features/requests/data/requests_repository.dart';
 import 'features/requests/presentation/requests_page.dart';
 import 'features/shared/presentation/placeholder_page.dart';
+import 'features/shared/presentation/more_features_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -193,6 +194,24 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final destinations = _destinationsForCurrentSession();
+    final mobileDestinations = [
+      ...destinations.take(4),
+      _Destination(
+        label: 'More',
+        icon: Icons.more_horiz,
+        selectedIcon: Icons.more_horiz,
+        page: MoreFeaturesPage(
+          features: [
+            for (final destination in destinations.skip(4))
+              MoreFeature(
+                label: destination.label,
+                icon: destination.icon,
+                page: destination.page,
+              ),
+          ],
+        ),
+      ),
+    ];
     final l10n = AppLocalizations.of(context);
 
     return CallbackShortcuts(
@@ -212,7 +231,13 @@ class _AppShellState extends State<AppShell> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 960;
-              final selected = destinations[_selectedIndex];
+              final activeDestinations = isWide
+                  ? destinations
+                  : mobileDestinations;
+              final activeIndex = isWide
+                  ? _selectedIndex
+                  : (_selectedIndex < 4 ? _selectedIndex : 4);
+              final selected = activeDestinations[activeIndex];
 
               return Scaffold(
                 appBar: AppBar(
@@ -306,10 +331,11 @@ class _AppShellState extends State<AppShell> {
                 bottomNavigationBar: isWide
                     ? null
                     : NavigationBar(
-                        selectedIndex: _selectedIndex,
-                        onDestinationSelected: _selectDestination,
+                        selectedIndex: activeIndex,
+                        onDestinationSelected: (index) =>
+                            _selectDestination(index),
                         destinations: [
-                          for (final destination in destinations)
+                          for (final destination in mobileDestinations)
                             NavigationDestination(
                               key: ValueKey('nav-${destination.label}'),
                               icon: Icon(destination.icon),

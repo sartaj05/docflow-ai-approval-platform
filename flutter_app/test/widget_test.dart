@@ -27,6 +27,27 @@ void main() {
     expect(find.textContaining('GET/POST /requests/'), findsOneWidget);
   });
 
+  testWidgets('collapses secondary destinations into a responsive More page', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-Audit logs')), findsNothing);
+    expect(find.byKey(const ValueKey('nav-More')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-More')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('More features'), findsOneWidget);
+    expect(find.text('Audit logs'), findsOneWidget);
+    expect(find.text('Reports'), findsOneWidget);
+  });
+
   testWidgets('submits the login form', (tester) async {
     var submitted = false;
 
