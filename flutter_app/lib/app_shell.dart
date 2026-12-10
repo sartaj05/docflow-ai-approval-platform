@@ -367,6 +367,7 @@ class _AppShellState extends State<AppShell> {
 
   List<_Destination> _destinationsForCurrentSession() {
     final destinations = _destinations;
+    final currentUserProfile = widget.currentUserProfile;
     final reportsRepository = widget.reportsRepository;
     final notificationsRepository = widget.notificationsRepository;
     if (reportsRepository != null || notificationsRepository != null) {
@@ -424,6 +425,9 @@ class _AppShellState extends State<AppShell> {
           requestsRepository: requestsRepository,
           documentsRepository: documentsRepository,
           currentUserId: widget.currentUserId,
+          canReviewAi:
+              currentUserProfile?.role == 'ORG_ADMIN' ||
+              currentUserProfile?.role == 'AUDITOR',
         ),
       );
     }
@@ -462,7 +466,6 @@ class _AppShellState extends State<AppShell> {
       );
     }
     final enterpriseRepository = widget.enterpriseRepository;
-    final currentUserProfile = widget.currentUserProfile;
     if (enterpriseRepository != null && currentUserProfile != null) {
       final enterpriseIndex = destinations.indexWhere(
         (destination) => destination.label == 'Enterprise',

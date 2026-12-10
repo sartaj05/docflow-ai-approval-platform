@@ -1037,6 +1037,14 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchAiReviewQueue(String token) async {
+    final response = await _client.get(
+      _endpoint('ai-review/queue/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
   Future<Map<String, dynamic>> submitAiReviewDecision({
     required String token,
     required int attachmentId,

@@ -114,6 +114,25 @@ class DocumentsRepository {
     return AIProcessingRun.fromJson(response);
   }
 
+  Future<List<AIReviewQueueItem>> fetchAiReviewQueue() async {
+    final response = await apiClient.fetchAiReviewQueue(token);
+    return response.map(AIReviewQueueItem.fromJson).toList(growable: false);
+  }
+
+  Future<AIReviewQueueItem> decideAiReview({
+    required int attachmentId,
+    required String decision,
+    String note = '',
+  }) async {
+    final response = await apiClient.submitAiReviewDecision(
+      token: token,
+      attachmentId: attachmentId,
+      decision: decision,
+      note: note,
+    );
+    return AIReviewQueueItem.fromJson(response);
+  }
+
   Future<DocumentAttachment> reviewAi({
     required int attachmentId,
     required String decision,

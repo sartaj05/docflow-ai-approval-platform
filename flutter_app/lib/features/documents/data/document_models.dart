@@ -232,6 +232,55 @@ class AIProcessingHistoryPage {
   }
 }
 
+class AIReviewQueueItem {
+  const AIReviewQueueItem({
+    required this.id,
+    required this.requestId,
+    required this.requestNumber,
+    required this.filename,
+    required this.aiConfidence,
+    required this.aiReviewStatus,
+    required this.aiSummary,
+    required this.aiCategory,
+    required this.aiExtractedData,
+    required this.riskLevel,
+    required this.riskNotes,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int requestId;
+  final String requestNumber;
+  final String filename;
+  final double? aiConfidence;
+  final String aiReviewStatus;
+  final String aiSummary;
+  final String aiCategory;
+  final Map<String, dynamic> aiExtractedData;
+  final String? riskLevel;
+  final String riskNotes;
+  final DateTime? createdAt;
+
+  factory AIReviewQueueItem.fromJson(Map<String, dynamic> json) {
+    return AIReviewQueueItem(
+      id: _asInt(json['id']),
+      requestId: _asInt(json['request_id']),
+      requestNumber: _asString(json['request_number']),
+      filename: _asString(json['filename']),
+      aiConfidence: _asNullableDouble(json['ai_confidence']),
+      aiReviewStatus: _asString(json['ai_review_status']),
+      aiSummary: _asString(json['ai_summary']),
+      aiCategory: _asString(json['ai_category']),
+      aiExtractedData: json['ai_extracted_data'] is Map<String, dynamic>
+          ? json['ai_extracted_data'] as Map<String, dynamic>
+          : const <String, dynamic>{},
+      riskLevel: _asNullableString(json['risk_level']),
+      riskNotes: _asString(json['risk_notes']),
+      createdAt: _asDateTime(json['created_at']),
+    );
+  }
+}
+
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
 
 int? _asNullableInt(Object? value) {

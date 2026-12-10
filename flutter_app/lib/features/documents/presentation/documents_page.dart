@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
 import '../data/documents_repository.dart';
+import 'ai_review_queue_page.dart';
 import 'document_manager_page.dart';
 import '../../requests/data/request_models.dart';
 import '../../requests/data/requests_repository.dart';
@@ -12,11 +13,13 @@ class DocumentsPage extends StatefulWidget {
     required this.requestsRepository,
     required this.documentsRepository,
     this.currentUserId,
+    this.canReviewAi = false,
   });
 
   final RequestsRepository requestsRepository;
   final DocumentsRepository documentsRepository;
   final int? currentUserId;
+  final bool canReviewAi;
 
   @override
   State<DocumentsPage> createState() => _DocumentsPageState();
@@ -76,6 +79,17 @@ class _DocumentsPageState extends State<DocumentsPage> {
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (widget.canReviewAi) ...[
+                        const SizedBox(height: 14),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            onPressed: _openAiReviewQueue,
+                            icon: const Icon(Icons.fact_check_outlined),
+                            label: const Text('Open AI review queue'),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       if (requests.isEmpty)
                         const _NoDocumentRequests()
@@ -114,6 +128,15 @@ class _DocumentsPageState extends State<DocumentsPage> {
     setState(() {
       _requestsFuture = widget.requestsRepository.fetchRequests();
     });
+  }
+
+  Future<void> _openAiReviewQueue() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            AIReviewQueuePage(repository: widget.documentsRepository),
+      ),
+    );
   }
 
   Future<void> _openDocuments(ApprovalRequestSummary request) async {
