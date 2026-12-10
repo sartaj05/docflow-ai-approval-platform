@@ -701,6 +701,59 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchDocumentSecurityPolicy(String token) async {
+    final response = await _client.get(
+      _endpoint('documents/security-policy/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateDocumentSecurityPolicy({
+    required String token,
+    required bool watermarkEnabled,
+    required String watermarkText,
+    required bool requireDlpScan,
+    required bool blockDownloadOnDlp,
+    required List<String> allowedDownloadRoles,
+  }) async {
+    final response = await _client.post(
+      _endpoint('documents/security-policy/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'watermark_enabled': watermarkEnabled,
+        'watermark_text': watermarkText,
+        'require_dlp_scan': requireDlpScan,
+        'block_download_on_dlp': blockDownloadOnDlp,
+        'allowed_download_roles': allowedDownloadRoles,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchDlpScan({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('documents/$attachmentId/dlp-scan/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> runDlpScan({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('documents/$attachmentId/dlp-scan/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchLegalHolds(String token) async {
     final response = await _client.get(
       _endpoint('compliance/legal-holds/'),

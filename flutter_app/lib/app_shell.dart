@@ -16,7 +16,9 @@ import 'features/compliance/data/compliance_repository.dart';
 import 'features/compliance/presentation/compliance_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/documents/data/documents_repository.dart';
+import 'features/documents/data/document_security_repository.dart';
 import 'features/documents/presentation/document_manager_page.dart';
+import 'features/documents/presentation/document_security_page.dart';
 import 'features/documents/presentation/documents_page.dart';
 import 'features/enterprise/data/enterprise_repository.dart';
 import 'features/enterprise/presentation/enterprise_page.dart';
@@ -42,6 +44,7 @@ class AppShell extends StatefulWidget {
     this.currentUserId,
     this.approvalsRepository,
     this.documentsRepository,
+    this.documentSecurityRepository,
     this.notificationsRepository,
     this.auditRepository,
     this.complianceRepository,
@@ -62,6 +65,7 @@ class AppShell extends StatefulWidget {
   final int? currentUserId;
   final ApprovalsRepository? approvalsRepository;
   final DocumentsRepository? documentsRepository;
+  final DocumentSecurityRepository? documentSecurityRepository;
   final NotificationsRepository? notificationsRepository;
   final AuditRepository? auditRepository;
   final ComplianceRepository? complianceRepository;
@@ -236,6 +240,18 @@ class _AppShellState extends State<AppShell> {
         backendPath:
             'GET/PATCH /platform/settings/ and /security/encryption-keys/',
         icon: Icons.tune_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Document security',
+      icon: Icons.shield_outlined,
+      selectedIcon: Icons.shield,
+      page: PlaceholderPage(
+        title: 'Document security',
+        description:
+            'Watermarks, DLP requirements, download roles, and protected files.',
+        backendPath: 'GET/POST /documents/security-policy/',
+        icon: Icons.shield_outlined,
       ),
     ),
   ];
@@ -622,6 +638,24 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.tune_outlined,
         selectedIcon: Icons.tune,
         page: PlatformPage(repository: platformRepository),
+      );
+    }
+    final documentSecurityRepository = widget.documentSecurityRepository;
+    final canViewDocumentSecurity =
+        currentUserProfile?.role == 'ORG_ADMIN' ||
+        currentUserProfile?.role == 'AUDITOR';
+    if (documentSecurityRepository != null && canViewDocumentSecurity) {
+      final securityIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Document security',
+      );
+      destinations[securityIndex] = _Destination(
+        label: 'Document security',
+        icon: Icons.shield_outlined,
+        selectedIcon: Icons.shield,
+        page: DocumentSecurityPage(
+          repository: documentSecurityRepository,
+          canManage: currentUserProfile?.role == 'ORG_ADMIN',
+        ),
       );
     }
     return destinations;

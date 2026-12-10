@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../data/document_models.dart';
 import '../data/documents_repository.dart';
+import '../data/document_security_models.dart';
 import 'document_history_dialog.dart';
 
 class DocumentManagerPage extends StatefulWidget {
@@ -86,6 +87,7 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
                               onHistory: () => _openHistory(attachment),
                               onCorrect: () => _correctText(attachment),
                               onReprocess: () => _reprocessAi(attachment),
+                              onDlpScan: () => _runDlpScan(attachment),
                               onReview: attachment.aiReviewStatus == 'PENDING'
                                   ? () => _reviewAi(attachment)
                                   : null,
@@ -232,6 +234,20 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
     }
   }
 
+  Future<void> _runDlpScan(DocumentAttachment attachment) async {
+    try {
+      final scan = await widget.repository.runDlpScan(attachment.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) =>
+            _DlpScanDialog(filename: attachment.originalFilename, scan: scan),
+      );
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -311,6 +327,7 @@ class _AttachmentCard extends StatelessWidget {
     required this.onHistory,
     required this.onCorrect,
     required this.onReprocess,
+    required this.onDlpScan,
     required this.onReview,
   });
 
@@ -320,6 +337,7 @@ class _AttachmentCard extends StatelessWidget {
   final VoidCallback onHistory;
   final VoidCallback onCorrect;
   final VoidCallback onReprocess;
+  final VoidCallback onDlpScan;
   final VoidCallback? onReview;
 
   @override
@@ -394,6 +412,11 @@ class _AttachmentCard extends StatelessWidget {
                     icon: const Icon(Icons.auto_awesome_outlined),
                     label: const Text('Reprocess AI'),
                   ),
+                OutlinedButton.icon(
+                  onPressed: onDlpScan,
+                  icon: const Icon(Icons.policy_outlined),
+                  label: const Text('Run DLP scan'),
+                ),
                 if (onReview != null)
                   FilledButton.tonalIcon(
                     onPressed: onReview,
@@ -445,6 +468,71 @@ class _AttachmentCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DlpScanDialog extends StatelessWidget {
+  const _DlpScanDialog({required this.filename, required this.scan});
+
+  final String filename;
+  final DlpScan scan;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasFindings = scan.findingCount > 0;
+    final color = hasFindings
+        ? Theme.of(context).colorScheme.error
+        : Theme.of(context).colorScheme.primary;
+    return AlertDialog(
+      title: Text('DLP scan · $filename'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Chip(
+                avatar: Icon(
+                  hasFindings
+                      ? Icons.warning_amber_outlined
+                      : Icons.verified_outlined,
+                  color: color,
+                ),
+                label: Text(
+                  '${_humanize(scan.status)} · ${scan.findingCount} finding${scan.findingCount == 1 ? '' : 's'}',
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (scan.findings.isEmpty)
+                const Text('No privacy findings were reported.')
+              else ...[
+                const Text(
+                  'Findings',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                for (final finding in scan.findings)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('• $finding'),
+                  ),
+              ],
+              if (scan.scannedAt != null) ...[
+                const SizedBox(height: 8),
+                Text('Scanned: ${_formatDate(scan.scannedAt!)}'),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
     );
   }
 }
@@ -654,6 +742,11 @@ String _formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+String _formatDate(DateTime value) {
+  final local = value.toLocal();
+  return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
 
 String _errorMessage(Object? error) {

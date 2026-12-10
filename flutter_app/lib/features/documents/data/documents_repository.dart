@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
 import 'document_models.dart';
+import 'document_security_models.dart';
 
 class DocumentsRepository {
   const DocumentsRepository({required this.apiClient, required this.token});
@@ -92,6 +93,22 @@ class DocumentsRepository {
       token: token,
       attachmentId: attachmentId,
     );
+  }
+
+  Future<DlpScan> fetchDlpScan(int attachmentId) async {
+    final response = await apiClient.fetchDlpScan(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DlpScan.fromJson(response);
+  }
+
+  Future<DlpScan> runDlpScan(int attachmentId) async {
+    final response = await apiClient.runDlpScan(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DlpScan.fromJson(response);
   }
 
   Future<AIProcessingHistoryPage> fetchAiHistory(int attachmentId) async {
