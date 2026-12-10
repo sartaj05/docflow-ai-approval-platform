@@ -6,6 +6,7 @@ import '../../../core/notifications/push_notification_service.dart';
 import '../../admin/data/admin_repository.dart';
 import '../../approvals/data/approvals_repository.dart';
 import '../../audit/data/audit_repository.dart';
+import '../../compliance/data/compliance_repository.dart';
 import '../../documents/data/documents_repository.dart';
 import '../../enterprise/data/enterprise_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
@@ -74,6 +75,10 @@ class _AuthGateState extends State<AuthGate> {
           token: session.token,
         ),
         auditRepository: AuditRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+        ),
+        complianceRepository: ComplianceRepository(
           apiClient: widget.repository.apiClient,
           token: session.token,
         ),

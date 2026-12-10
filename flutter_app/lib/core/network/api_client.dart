@@ -524,6 +524,77 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchComplianceSummary(String token) async {
+    final response = await _client.get(
+      _endpoint('compliance/summary/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchLegalHolds(String token) async {
+    final response = await _client.get(
+      _endpoint('compliance/legal-holds/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createLegalHold({
+    required String token,
+    required String name,
+    required String reason,
+    required String scope,
+    int? documentRequestId,
+  }) async {
+    final payload = <String, dynamic>{
+      'name': name,
+      'reason': reason,
+      'scope': scope,
+    };
+    if (documentRequestId != null) {
+      payload['document_request_id'] = documentRequestId;
+    }
+    final response = await _client.post(
+      _endpoint('compliance/legal-holds/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> releaseLegalHold({
+    required String token,
+    required int holdId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('compliance/legal-holds/$holdId/release/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDsarExports(String token) async {
+    final response = await _client.get(
+      _endpoint('compliance/dsar/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createDsarExport({
+    required String token,
+    required String email,
+  }) async {
+    final response = await _client.post(
+      _endpoint('compliance/dsar/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'email': email}),
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> verifyAuditChain(String token) async {
     final response = await _client.get(
       _endpoint('audit-logs/verify/'),

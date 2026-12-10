@@ -10,6 +10,8 @@ import 'features/approvals/data/approvals_repository.dart';
 import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/audit/data/audit_repository.dart';
 import 'features/audit/presentation/audit_page.dart';
+import 'features/compliance/data/compliance_repository.dart';
+import 'features/compliance/presentation/compliance_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 import 'features/documents/data/documents_repository.dart';
 import 'features/documents/presentation/document_manager_page.dart';
@@ -38,6 +40,7 @@ class AppShell extends StatefulWidget {
     this.documentsRepository,
     this.notificationsRepository,
     this.auditRepository,
+    this.complianceRepository,
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
@@ -55,6 +58,7 @@ class AppShell extends StatefulWidget {
   final DocumentsRepository? documentsRepository;
   final NotificationsRepository? notificationsRepository;
   final AuditRepository? auditRepository;
+  final ComplianceRepository? complianceRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
@@ -187,6 +191,18 @@ class _AppShellState extends State<AppShell> {
         backendPath:
             'GET /audit-logs/, /audit-logs/verify/, /audit-logs/export/',
         icon: Icons.history_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Compliance',
+      icon: Icons.privacy_tip_outlined,
+      selectedIcon: Icons.privacy_tip,
+      page: PlaceholderPage(
+        title: 'Compliance',
+        description:
+            'Legal holds, privacy exports, and compliance processing health.',
+        backendPath: 'GET/POST /compliance/legal-holds/ and /compliance/dsar/',
+        icon: Icons.privacy_tip_outlined,
       ),
     ),
   ];
@@ -528,6 +544,24 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.history_outlined,
         selectedIcon: Icons.history,
         page: AuditPage(repository: auditRepository),
+      );
+    }
+    final complianceRepository = widget.complianceRepository;
+    final canViewCompliance =
+        currentUserProfile?.role == 'ORG_ADMIN' ||
+        currentUserProfile?.role == 'AUDITOR';
+    if (complianceRepository != null && canViewCompliance) {
+      final complianceIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Compliance',
+      );
+      destinations[complianceIndex] = _Destination(
+        label: 'Compliance',
+        icon: Icons.privacy_tip_outlined,
+        selectedIcon: Icons.privacy_tip,
+        page: CompliancePage(
+          repository: complianceRepository,
+          canManage: currentUserProfile?.role == 'ORG_ADMIN',
+        ),
       );
     }
     return destinations;
