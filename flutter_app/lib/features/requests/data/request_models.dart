@@ -174,6 +174,50 @@ class ApprovalRequestDetail extends ApprovalRequestSummary {
   }
 }
 
+class ApprovalCertificate {
+  const ApprovalCertificate({
+    required this.id,
+    required this.requestId,
+    required this.requestNumber,
+    required this.verificationCode,
+    required this.certificateHash,
+    required this.verificationUrl,
+    required this.signedBy,
+    required this.signedByRole,
+    required this.organizationName,
+    required this.signedAt,
+    required this.isValid,
+  });
+
+  final int id;
+  final int requestId;
+  final String requestNumber;
+  final String verificationCode;
+  final String certificateHash;
+  final String verificationUrl;
+  final String signedBy;
+  final String signedByRole;
+  final String organizationName;
+  final DateTime? signedAt;
+  final bool isValid;
+
+  factory ApprovalCertificate.fromJson(Map<String, dynamic> json) {
+    return ApprovalCertificate(
+      id: _asInt(json['id']),
+      requestId: _asInt(json['request_id']),
+      requestNumber: _asString(json['request_number']),
+      verificationCode: _asString(json['verification_code']),
+      certificateHash: _asString(json['certificate_hash']),
+      verificationUrl: _asString(json['verification_url']),
+      signedBy: _asString(json['signed_by']),
+      signedByRole: _asString(json['signed_by_role']),
+      organizationName: _asString(json['organization_name']),
+      signedAt: _asDateTime(json['signed_at']),
+      isValid: json['is_valid'] == true,
+    );
+  }
+}
+
 class WorkflowOption {
   const WorkflowOption({
     required this.id,

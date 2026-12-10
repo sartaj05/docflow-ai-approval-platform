@@ -1,3 +1,5 @@
+import 'package:http/http.dart' as http;
+
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/offline_json_cache.dart';
 import '../../../core/storage/offline_sync_queue.dart';
@@ -16,10 +18,8 @@ class RequestsRepository {
 
   Future<OfflineSyncSummary> syncPendingMutations() {
     return _syncQueue.flush(
-      (mutation) => apiClient.replayOfflineMutation(
-        token: token,
-        mutation: mutation,
-      ),
+      (mutation) =>
+          apiClient.replayOfflineMutation(token: token, mutation: mutation),
     );
   }
 
@@ -183,6 +183,18 @@ class RequestsRepository {
       );
       rethrow;
     }
+  }
+
+  Future<ApprovalCertificate> fetchCertificate(int requestId) async {
+    final response = await apiClient.fetchCertificateMetadata(
+      token: token,
+      requestId: requestId,
+    );
+    return ApprovalCertificate.fromJson(response);
+  }
+
+  Future<http.Response> downloadCertificate(int requestId) {
+    return apiClient.downloadCertificatePdf(token: token, requestId: requestId);
   }
 
   Future<WatchState> setWatching({

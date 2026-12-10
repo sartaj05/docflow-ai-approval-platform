@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../documents/data/documents_repository.dart';
@@ -365,6 +366,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   late final CollaborationRepository _collaborationRepository;
   String? _actionError;
   bool _actionInProgress = false;
+  bool _certificateDownloading = false;
 
   @override
   void initState() {
@@ -421,6 +423,8 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               action: () => widget.repository.cancelRequest(request.id),
             ),
             onOpenDocuments: () => _openDocuments(request, canManage),
+            onDownloadCertificate: () => _downloadCertificate(request),
+            certificateDownloading: _certificateDownloading,
             watchRepository: widget.repository,
             currentUserId: widget.currentUserId,
             collaborationRepository: _collaborationRepository,
@@ -444,6 +448,31 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _downloadCertificate(ApprovalRequestDetail request) async {
+    setState(() => _certificateDownloading = true);
+    try {
+      final response = await widget.repository.downloadCertificate(request.id);
+      final savedUri = await FilePicker.saveFile(
+        fileName: '${request.requestNumber}_certificate.pdf',
+        bytes: response.bodyBytes,
+        mimeType: 'application/pdf',
+      );
+      if (!mounted) return;
+      setState(() => _certificateDownloading = false);
+      if (savedUri != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Saved ${request.requestNumber}_certificate.pdf.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _certificateDownloading = false);
+      setState(() => _actionError = _errorMessage(error));
+    }
   }
 
   Future<void> _editRequest(ApprovalRequestDetail request) async {
@@ -516,6 +545,8 @@ class _RequestDetailContent extends StatelessWidget {
     required this.onSubmit,
     required this.onCancel,
     required this.onOpenDocuments,
+    required this.onDownloadCertificate,
+    required this.certificateDownloading,
     required this.watchRepository,
     required this.currentUserId,
     required this.collaborationRepository,
@@ -529,6 +560,8 @@ class _RequestDetailContent extends StatelessWidget {
   final VoidCallback onSubmit;
   final VoidCallback onCancel;
   final VoidCallback onOpenDocuments;
+  final VoidCallback onDownloadCertificate;
+  final bool certificateDownloading;
   final RequestsRepository watchRepository;
   final int? currentUserId;
   final CollaborationRepository collaborationRepository;
@@ -558,6 +591,15 @@ class _RequestDetailContent extends StatelessWidget {
                 ],
                 const SizedBox(height: 16),
                 _DocumentsAccessCard(onOpen: onOpenDocuments),
+                if (request.status == 'APPROVED') ...[
+                  const SizedBox(height: 16),
+                  _CertificateCard(
+                    repository: watchRepository,
+                    requestId: request.id,
+                    onDownload: onDownloadCertificate,
+                    downloading: certificateDownloading,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 RequestWatchCard(
                   repository: watchRepository,
@@ -699,6 +741,116 @@ class _DocumentsAccessCard extends StatelessWidget {
                 Expanded(child: details),
                 const SizedBox(width: 12),
                 button,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _CertificateCard extends StatefulWidget {
+  const _CertificateCard({
+    required this.repository,
+    required this.requestId,
+    required this.onDownload,
+    required this.downloading,
+  });
+
+  final RequestsRepository repository;
+  final int requestId;
+  final VoidCallback onDownload;
+  final bool downloading;
+
+  @override
+  State<_CertificateCard> createState() => _CertificateCardState();
+}
+
+class _CertificateCardState extends State<_CertificateCard> {
+  late Future<ApprovalCertificate> _certificateFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _certificateFuture = widget.repository.fetchCertificate(widget.requestId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: FutureBuilder<ApprovalCertificate>(
+          future: _certificateFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return Text(_errorMessage(snapshot.error));
+            }
+            final certificate = snapshot.data;
+            if (certificate == null) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      certificate.isValid
+                          ? Icons.verified_outlined
+                          : Icons.warning_amber_outlined,
+                      color: certificate.isValid
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Approval certificate',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _DetailRow(label: 'Signed by', value: certificate.signedBy),
+                _DetailRow(label: 'Role', value: certificate.signedByRole),
+                _DetailRow(
+                  label: 'Verification code',
+                  value: certificate.verificationCode,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Certificate hash',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  certificate.certificateHash,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: widget.downloading ? null : widget.onDownload,
+                    icon: widget.downloading
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(
+                      widget.downloading
+                          ? 'Preparing...'
+                          : 'Download certificate',
+                    ),
+                  ),
+                ),
               ],
             );
           },
