@@ -118,8 +118,10 @@ class _SearchPageState extends State<SearchPage> {
                       setState(() => _searchType = value ?? 'all'),
                   onStatusChanged: (value) => setState(() => _status = value),
                   onRiskChanged: (value) => setState(() => _riskLevel = value),
-                  onCategoryChanged: (value) => setState(() => _category = value),
-                  onPriorityChanged: (value) => setState(() => _priority = value),
+                  onCategoryChanged: (value) =>
+                      setState(() => _category = value),
+                  onPriorityChanged: (value) =>
+                      setState(() => _priority = value),
                   onDateFromChanged: (value) =>
                       setState(() => _dateFrom = value),
                   onDateToChanged: (value) => setState(() => _dateTo = value),
@@ -350,6 +352,8 @@ class _SearchControls extends StatelessWidget {
     required this.onSearchTypeChanged,
     required this.onStatusChanged,
     required this.onRiskChanged,
+    required this.onCategoryChanged,
+    required this.onPriorityChanged,
     required this.onDateFromChanged,
     required this.onDateToChanged,
     required this.onSearch,
