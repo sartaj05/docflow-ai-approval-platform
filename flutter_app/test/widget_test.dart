@@ -7,6 +7,7 @@ import 'package:docflow_flutter/features/auth/presentation/login_page.dart';
 void main() {
   testWidgets('renders the DocFlow dashboard shell', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AppShell()));
+    await tester.pumpAndSettle();
 
     expect(find.text('Workspace overview'), findsOneWidget);
     expect(find.text('Flutter setup complete'), findsOneWidget);
