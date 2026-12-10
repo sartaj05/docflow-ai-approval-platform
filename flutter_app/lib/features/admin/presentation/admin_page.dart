@@ -6,6 +6,7 @@ import '../../requests/data/request_models.dart';
 import '../data/admin_models.dart';
 import '../data/admin_repository.dart';
 import 'delegations_page.dart';
+import 'workflow_management_page.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.repository});
@@ -101,6 +102,7 @@ class _AdminPageState extends State<AdminPage> {
                       _AdminHeader(
                         profile: widget.repository.profile,
                         onOpenDelegations: _openDelegations,
+                        onOpenWorkflowManagement: _openWorkflowManagement,
                       ),
                       const SizedBox(height: 18),
                       _ProfileCard(
@@ -224,13 +226,26 @@ class _AdminPageState extends State<AdminPage> {
       ),
     );
   }
+
+  Future<void> _openWorkflowManagement() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkflowManagementPage(repository: widget.repository),
+      ),
+    );
+  }
 }
 
 class _AdminHeader extends StatelessWidget {
-  const _AdminHeader({required this.profile, required this.onOpenDelegations});
+  const _AdminHeader({
+    required this.profile,
+    required this.onOpenDelegations,
+    required this.onOpenWorkflowManagement,
+  });
 
   final UserProfile profile;
   final VoidCallback onOpenDelegations;
+  final VoidCallback onOpenWorkflowManagement;
 
   @override
   Widget build(BuildContext context) {
@@ -260,10 +275,21 @@ class _AdminHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: onOpenDelegations,
-          icon: const Icon(Icons.swap_horiz_outlined),
-          label: const Text('Manage approval delegations'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton.icon(
+              onPressed: onOpenDelegations,
+              icon: const Icon(Icons.swap_horiz_outlined),
+              label: const Text('Manage approval delegations'),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: onOpenWorkflowManagement,
+              icon: const Icon(Icons.history_outlined),
+              label: const Text('Workflow versioning'),
+            ),
+          ],
         ),
       ],
     );

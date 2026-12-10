@@ -126,6 +126,50 @@ class ApiClient {
     return _decodeList(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchManagedWorkflows(String token) async {
+    final response = await _client.get(
+      _endpoint('workflows/manage/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchWorkflowRevisions({
+    required String token,
+    required int workflowId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('workflows/manage/$workflowId/revisions/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> publishWorkflow({
+    required String token,
+    required int workflowId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('workflows/manage/$workflowId/publish/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> rollbackWorkflow({
+    required String token,
+    required int workflowId,
+    required int revisionId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('workflows/manage/$workflowId/rollback/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'revision_id': revisionId}),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchDepartments(String token) async {
     final response = await _client.get(
       _endpoint('departments/'),

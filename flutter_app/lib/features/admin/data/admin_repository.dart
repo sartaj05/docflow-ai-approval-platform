@@ -37,6 +37,34 @@ class AdminRepository {
     );
   }
 
+  Future<List<ManagedWorkflow>> fetchManagedWorkflows() async {
+    final response = await apiClient.fetchManagedWorkflows(token);
+    return response.map(ManagedWorkflow.fromJson).toList(growable: false);
+  }
+
+  Future<List<WorkflowRevision>> fetchWorkflowRevisions(int workflowId) async {
+    final response = await apiClient.fetchWorkflowRevisions(
+      token: token,
+      workflowId: workflowId,
+    );
+    return response.map(WorkflowRevision.fromJson).toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> publishWorkflow(int workflowId) {
+    return apiClient.publishWorkflow(token: token, workflowId: workflowId);
+  }
+
+  Future<Map<String, dynamic>> rollbackWorkflow({
+    required int workflowId,
+    required int revisionId,
+  }) {
+    return apiClient.rollbackWorkflow(
+      token: token,
+      workflowId: workflowId,
+      revisionId: revisionId,
+    );
+  }
+
   Future<PolicySimulationResult> simulatePolicy({
     int? policyId,
     required String amount,

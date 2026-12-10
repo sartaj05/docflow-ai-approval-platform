@@ -12,6 +12,111 @@ class AdminWorkspace {
   final List<PolicySummary> policies;
 }
 
+class ManagedWorkflow {
+  const ManagedWorkflow({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.description,
+    required this.version,
+    required this.isActive,
+    required this.lifecycleStatus,
+    required this.publishedAt,
+    required this.steps,
+  });
+
+  final int id;
+  final String name;
+  final String category;
+  final String description;
+  final int version;
+  final bool isActive;
+  final String lifecycleStatus;
+  final DateTime? publishedAt;
+  final List<ManagedWorkflowStep> steps;
+
+  factory ManagedWorkflow.fromJson(Map<String, dynamic> json) {
+    final rawSteps = json['steps'];
+    return ManagedWorkflow(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      category: _asString(json['category']),
+      description: _asString(json['description']),
+      version: _asInt(json['version']),
+      isActive: json['is_active'] == true,
+      lifecycleStatus: _asString(json['lifecycle_status']),
+      publishedAt: _asDate(json['published_at']),
+      steps: rawSteps is List
+          ? rawSteps
+                .whereType<Map<String, dynamic>>()
+                .map(ManagedWorkflowStep.fromJson)
+                .toList(growable: false)
+          : const <ManagedWorkflowStep>[],
+    );
+  }
+}
+
+class ManagedWorkflowStep {
+  const ManagedWorkflowStep({
+    required this.stepOrder,
+    required this.parallelGroup,
+    required this.quorumRequired,
+    required this.roleRequired,
+    required this.departmentBased,
+    required this.slaHours,
+    required this.isFinalStep,
+  });
+
+  final int stepOrder;
+  final int parallelGroup;
+  final int quorumRequired;
+  final String roleRequired;
+  final bool departmentBased;
+  final int slaHours;
+  final bool isFinalStep;
+
+  factory ManagedWorkflowStep.fromJson(Map<String, dynamic> json) {
+    return ManagedWorkflowStep(
+      stepOrder: _asInt(json['step_order']),
+      parallelGroup: _asInt(json['parallel_group']),
+      quorumRequired: _asInt(json['quorum_required']),
+      roleRequired: _asString(json['role_required']),
+      departmentBased: json['department_based'] == true,
+      slaHours: _asInt(json['sla_hours']),
+      isFinalStep: json['is_final_step'] == true,
+    );
+  }
+}
+
+class WorkflowRevision {
+  const WorkflowRevision({
+    required this.id,
+    required this.revisionNumber,
+    required this.status,
+    required this.createdById,
+    required this.publishedAt,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int revisionNumber;
+  final String status;
+  final int? createdById;
+  final DateTime? publishedAt;
+  final DateTime? createdAt;
+
+  factory WorkflowRevision.fromJson(Map<String, dynamic> json) {
+    return WorkflowRevision(
+      id: _asInt(json['id']),
+      revisionNumber: _asInt(json['revision_number']),
+      status: _asString(json['status']),
+      createdById: _asNullableInt(json['created_by_id']),
+      publishedAt: _asDate(json['published_at']),
+      createdAt: _asDate(json['created_at']),
+    );
+  }
+}
+
 class PolicySummary {
   const PolicySummary({
     required this.id,
@@ -163,6 +268,11 @@ Map<String, dynamic> _asMap(Object? value) {
 }
 
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
+
+int? _asNullableInt(Object? value) {
+  if (value == null) return null;
+  return int.tryParse('$value');
+}
 
 String _asString(Object? value) => value is String ? value : '';
 
