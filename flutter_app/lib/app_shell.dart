@@ -24,6 +24,8 @@ import 'features/enterprise/data/enterprise_repository.dart';
 import 'features/enterprise/presentation/enterprise_page.dart';
 import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
+import 'features/operations/data/operations_repository.dart';
+import 'features/operations/presentation/operations_page.dart';
 import 'features/platform/data/platform_repository.dart';
 import 'features/platform/presentation/platform_page.dart';
 import 'features/reports/data/reports_repository.dart';
@@ -50,6 +52,7 @@ class AppShell extends StatefulWidget {
     this.complianceRepository,
     this.aiGovernanceRepository,
     this.platformRepository,
+    this.operationsRepository,
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
@@ -71,6 +74,7 @@ class AppShell extends StatefulWidget {
   final ComplianceRepository? complianceRepository;
   final AIGovernanceRepository? aiGovernanceRepository;
   final PlatformRepository? platformRepository;
+  final OperationsRepository? operationsRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
@@ -252,6 +256,18 @@ class _AppShellState extends State<AppShell> {
             'Watermarks, DLP requirements, download roles, and protected files.',
         backendPath: 'GET/POST /documents/security-policy/',
         icon: Icons.shield_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Operations',
+      icon: Icons.auto_fix_high_outlined,
+      selectedIcon: Icons.auto_fix_high,
+      page: PlaceholderPage(
+        title: 'Operations',
+        description:
+            'Service accounts, API keys, automation rules, and execution history.',
+        backendPath: 'GET/POST /service-accounts/ and /automation/rules/',
+        icon: Icons.auto_fix_high_outlined,
       ),
     ),
   ];
@@ -656,6 +672,19 @@ class _AppShellState extends State<AppShell> {
           repository: documentSecurityRepository,
           canManage: currentUserProfile?.role == 'ORG_ADMIN',
         ),
+      );
+    }
+    final operationsRepository = widget.operationsRepository;
+    if (operationsRepository != null &&
+        currentUserProfile?.role == 'ORG_ADMIN') {
+      final operationsIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Operations',
+      );
+      destinations[operationsIndex] = _Destination(
+        label: 'Operations',
+        icon: Icons.auto_fix_high_outlined,
+        selectedIcon: Icons.auto_fix_high,
+        page: OperationsPage(repository: operationsRepository),
       );
     }
     return destinations;

@@ -1285,6 +1285,100 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchServiceAccounts(String token) async {
+    final response = await _client.get(
+      _endpoint('service-accounts/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createServiceAccount({
+    required String token,
+    required String name,
+    required String description,
+    required List<String> scopes,
+  }) async {
+    final response = await _client.post(
+      _endpoint('service-accounts/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'name': name,
+        'description': description,
+        'scopes': scopes,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> issueServiceAccountKey({
+    required String token,
+    required int accountId,
+    required List<String> scopes,
+  }) async {
+    final response = await _client.post(
+      _endpoint('service-accounts/$accountId/keys/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'scopes': scopes}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> revokeServiceAccountKey({
+    required String token,
+    required int accountId,
+    required int keyId,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('service-accounts/$accountId/keys/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'key_id': keyId}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAutomationRules(String token) async {
+    final response = await _client.get(
+      _endpoint('automation/rules/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createAutomationRule({
+    required String token,
+    required String name,
+    required String eventType,
+    required Map<String, dynamic> conditions,
+    required List<dynamic> actions,
+    required bool isActive,
+  }) async {
+    final response = await _client.post(
+      _endpoint('automation/rules/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'name': name,
+        'event_type': eventType,
+        'conditions': conditions,
+        'actions': actions,
+        'is_active': isActive,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAutomationExecutions(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('automation/executions/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchSearchSuggestions({
     required String token,
     required String query,
