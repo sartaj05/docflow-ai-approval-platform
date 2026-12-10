@@ -54,7 +54,9 @@ void main() {
     expect(find.text('Live workspace overview'), findsOneWidget);
     expect(find.text('Live data'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
-    expect(find.text('5'), findsOneWidget);
+    // Pending approvals (2 submitted + 3 in review) and approved requests
+    // both resolve to five in this fixture.
+    expect(find.text('5'), findsNWidgets(2));
     expect(find.text('4'), findsOneWidget);
     expect(find.text('Request status mix'), findsOneWidget);
   });
