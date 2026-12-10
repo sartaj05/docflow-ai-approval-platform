@@ -22,6 +22,8 @@ import 'features/enterprise/data/enterprise_repository.dart';
 import 'features/enterprise/presentation/enterprise_page.dart';
 import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
+import 'features/platform/data/platform_repository.dart';
+import 'features/platform/presentation/platform_page.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/reports/presentation/reports_page.dart';
 import 'features/search/data/search_repository.dart';
@@ -44,6 +46,7 @@ class AppShell extends StatefulWidget {
     this.auditRepository,
     this.complianceRepository,
     this.aiGovernanceRepository,
+    this.platformRepository,
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
@@ -63,6 +66,7 @@ class AppShell extends StatefulWidget {
   final AuditRepository? auditRepository;
   final ComplianceRepository? complianceRepository;
   final AIGovernanceRepository? aiGovernanceRepository;
+  final PlatformRepository? platformRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
@@ -219,6 +223,19 @@ class _AppShellState extends State<AppShell> {
             'Manage AI prompts, model versions, evaluations, and drift quality.',
         backendPath: 'GET/POST /ai-governance/prompts/ and /models/',
         icon: Icons.psychology_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Platform controls',
+      icon: Icons.tune_outlined,
+      selectedIcon: Icons.tune,
+      page: PlaceholderPage(
+        title: 'Platform controls',
+        description:
+            'Feature flags, maintenance settings, rate limits, and encryption keys.',
+        backendPath:
+            'GET/PATCH /platform/settings/ and /security/encryption-keys/',
+        icon: Icons.tune_outlined,
       ),
     ),
   ];
@@ -593,6 +610,18 @@ class _AppShellState extends State<AppShell> {
           repository: aiGovernanceRepository,
           canManage: true,
         ),
+      );
+    }
+    final platformRepository = widget.platformRepository;
+    if (platformRepository != null && currentUserProfile?.role == 'ORG_ADMIN') {
+      final platformIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Platform controls',
+      );
+      destinations[platformIndex] = _Destination(
+        label: 'Platform controls',
+        icon: Icons.tune_outlined,
+        selectedIcon: Icons.tune,
+        page: PlatformPage(repository: platformRepository),
       );
     }
     return destinations;

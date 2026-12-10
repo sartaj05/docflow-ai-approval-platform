@@ -636,6 +636,71 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchFeatureFlags(String token) async {
+    final response = await _client.get(
+      _endpoint('platform/feature-flags/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> saveFeatureFlag({
+    required String token,
+    required String key,
+    required bool enabled,
+    required Map<String, dynamic> config,
+  }) async {
+    final response = await _client.post(
+      _endpoint('platform/feature-flags/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'key': key, 'enabled': enabled, 'config': config}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchPlatformSettings(String token) async {
+    final response = await _client.get(
+      _endpoint('platform/settings/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updatePlatformSettings({
+    required String token,
+    required bool maintenanceEnabled,
+    required String maintenanceMessage,
+    required int apiRateLimitPerMinute,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('platform/settings/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'maintenance_enabled': maintenanceEnabled,
+        'maintenance_message': maintenanceMessage,
+        'api_rate_limit_per_minute': apiRateLimitPerMinute,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchEncryptionKeys(String token) async {
+    final response = await _client.get(
+      _endpoint('security/encryption-keys/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> rotateEncryptionKey(String token) async {
+    final response = await _client.post(
+      _endpoint('security/encryption-keys/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchLegalHolds(String token) async {
     final response = await _client.get(
       _endpoint('compliance/legal-holds/'),
