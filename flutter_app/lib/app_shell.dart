@@ -10,6 +10,8 @@ import 'features/approvals/data/approvals_repository.dart';
 import 'features/approvals/presentation/approval_inbox_page.dart';
 import 'features/audit/data/audit_repository.dart';
 import 'features/audit/presentation/audit_page.dart';
+import 'features/ai_governance/data/ai_governance_repository.dart';
+import 'features/ai_governance/presentation/ai_governance_page.dart';
 import 'features/compliance/data/compliance_repository.dart';
 import 'features/compliance/presentation/compliance_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
@@ -41,6 +43,7 @@ class AppShell extends StatefulWidget {
     this.notificationsRepository,
     this.auditRepository,
     this.complianceRepository,
+    this.aiGovernanceRepository,
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
@@ -59,6 +62,7 @@ class AppShell extends StatefulWidget {
   final NotificationsRepository? notificationsRepository;
   final AuditRepository? auditRepository;
   final ComplianceRepository? complianceRepository;
+  final AIGovernanceRepository? aiGovernanceRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
@@ -203,6 +207,18 @@ class _AppShellState extends State<AppShell> {
             'Legal holds, privacy exports, and compliance processing health.',
         backendPath: 'GET/POST /compliance/legal-holds/ and /compliance/dsar/',
         icon: Icons.privacy_tip_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'AI governance',
+      icon: Icons.psychology_outlined,
+      selectedIcon: Icons.psychology,
+      page: PlaceholderPage(
+        title: 'AI governance',
+        description:
+            'Manage AI prompts, model versions, evaluations, and drift quality.',
+        backendPath: 'GET/POST /ai-governance/prompts/ and /models/',
+        icon: Icons.psychology_outlined,
       ),
     ),
   ];
@@ -561,6 +577,21 @@ class _AppShellState extends State<AppShell> {
         page: CompliancePage(
           repository: complianceRepository,
           canManage: currentUserProfile?.role == 'ORG_ADMIN',
+        ),
+      );
+    }
+    final aiGovernanceRepository = widget.aiGovernanceRepository;
+    if (aiGovernanceRepository != null && canViewCompliance) {
+      final aiGovernanceIndex = destinations.indexWhere(
+        (destination) => destination.label == 'AI governance',
+      );
+      destinations[aiGovernanceIndex] = _Destination(
+        label: 'AI governance',
+        icon: Icons.psychology_outlined,
+        selectedIcon: Icons.psychology,
+        page: AIGovernancePage(
+          repository: aiGovernanceRepository,
+          canManage: true,
         ),
       );
     }

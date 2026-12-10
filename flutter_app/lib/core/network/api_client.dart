@@ -532,6 +532,110 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchAIPromptTemplates(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('ai-governance/prompts/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createAIPromptTemplate({
+    required String token,
+    required String name,
+    required String systemPrompt,
+    required bool isActive,
+  }) async {
+    final response = await _client.post(
+      _endpoint('ai-governance/prompts/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'name': name,
+        'system_prompt': systemPrompt,
+        'is_active': isActive,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAIModelConfigs(String token) async {
+    final response = await _client.get(
+      _endpoint('ai-governance/models/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createAIModelConfig({
+    required String token,
+    required String provider,
+    required String modelName,
+    required int? promptId,
+    required double temperature,
+    required bool isActive,
+  }) async {
+    final payload = <String, dynamic>{
+      'provider': provider,
+      'model_name': modelName,
+      'temperature': temperature,
+      'is_active': isActive,
+    };
+    if (promptId != null) payload['prompt_id'] = promptId;
+    final response = await _client.post(
+      _endpoint('ai-governance/models/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAIEvaluations(String token) async {
+    final response = await _client.get(
+      _endpoint('ai-governance/evaluations/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> submitAIEvaluationFeedback({
+    required String token,
+    required int evaluationId,
+    required double? score,
+    required String feedback,
+    required String feedbackLabel,
+    required String expectedCategory,
+    required String expectedRiskLevel,
+  }) async {
+    final payload = <String, dynamic>{
+      'feedback': feedback,
+      'feedback_label': feedbackLabel,
+      'expected_category': expectedCategory,
+      'expected_risk_level': expectedRiskLevel,
+    };
+    if (score != null) payload['score'] = score;
+    final response = await _client.post(
+      _endpoint('ai-governance/evaluations/$evaluationId/feedback/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchAIModelDrift(
+    String token, {
+    String? modelVersion,
+  }) async {
+    final queryParameters = <String, String>{};
+    _addQueryParameter(queryParameters, 'model_version', modelVersion);
+    final response = await _client.get(
+      _endpoint('ai-governance/drift/', queryParameters: queryParameters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchLegalHolds(String token) async {
     final response = await _client.get(
       _endpoint('compliance/legal-holds/'),

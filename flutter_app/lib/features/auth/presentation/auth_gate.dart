@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../app_shell.dart';
 import '../../../core/notifications/push_notification_service.dart';
 import '../../admin/data/admin_repository.dart';
+import '../../ai_governance/data/ai_governance_repository.dart';
 import '../../approvals/data/approvals_repository.dart';
 import '../../audit/data/audit_repository.dart';
 import '../../compliance/data/compliance_repository.dart';
@@ -79,6 +80,10 @@ class _AuthGateState extends State<AuthGate> {
           token: session.token,
         ),
         complianceRepository: ComplianceRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+        ),
+        aiGovernanceRepository: AIGovernanceRepository(
           apiClient: widget.repository.apiClient,
           token: session.token,
         ),
