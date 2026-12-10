@@ -36,10 +36,12 @@ class _CollaborationCardState extends State<CollaborationCard> {
 
   Future<_CollaborationData> _loadData() async {
     final timelineFuture = widget.repository.fetchTimeline(widget.requestId);
-    final discussionFuture = widget.repository.fetchDiscussion(widget.requestId);
-    final auditFuture = widget.repository.fetchAudit(widget.requestId).catchError(
-      (_) => const <AuditEntry>[],
+    final discussionFuture = widget.repository.fetchDiscussion(
+      widget.requestId,
     );
+    final auditFuture = widget.repository
+        .fetchAudit(widget.requestId)
+        .catchError((_) => const <AuditEntry>[]);
     final values = await Future.wait<Object?>([
       timelineFuture,
       discussionFuture,
@@ -140,9 +142,9 @@ class _CollaborationCardState extends State<CollaborationCard> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _posting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not post comment: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not post comment: $error')));
     }
   }
 }
@@ -166,11 +168,13 @@ class _TimelineList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const _EmptyTab(message: 'No timeline events yet.');
+    if (items.isEmpty) {
+      return const _EmptyTab(message: 'No timeline events yet.');
+    }
     return ListView.separated(
       padding: const EdgeInsets.only(top: 12),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final item = items[index];
         return ListTile(
@@ -213,7 +217,7 @@ class _DiscussionPanel extends StatelessWidget {
               : ListView.separated(
                   padding: const EdgeInsets.only(top: 12),
                   itemCount: comments.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final comment = comments[index];
                     return ListTile(
@@ -272,7 +276,7 @@ class _AuditList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.only(top: 12),
       itemCount: entries.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final entry = entries[index];
         return ListTile(

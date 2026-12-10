@@ -344,7 +344,9 @@ class _EnterprisePageState extends State<EnterprisePage> {
         },
       ),
     );
-    for (final controller in controllers.values) controller.dispose();
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
     return result;
   }
 
@@ -370,7 +372,9 @@ class _EnterprisePageState extends State<EnterprisePage> {
         },
       ),
     );
-    for (final controller in controllers.values) controller.dispose();
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
     return result;
   }
 
@@ -392,7 +396,9 @@ class _EnterprisePageState extends State<EnterprisePage> {
         },
       ),
     );
-    for (final controller in controllers.values) controller.dispose();
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
     return result;
   }
 }
@@ -689,7 +695,7 @@ class _EnterpriseSection extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (action != null) action!,
+                ?action,
               ],
             ),
             const SizedBox(height: 12),
