@@ -218,6 +218,50 @@ class ApprovalCertificate {
   }
 }
 
+class ElectronicSignature {
+  const ElectronicSignature({
+    required this.id,
+    required this.requestId,
+    required this.signerId,
+    required this.signer,
+    required this.status,
+    required this.consentText,
+    required this.declineReason,
+    required this.signatureHash,
+    required this.requestedAt,
+    required this.signedAt,
+    required this.expiresAt,
+  });
+
+  final int? id;
+  final int? requestId;
+  final int? signerId;
+  final String? signer;
+  final String status;
+  final String consentText;
+  final String declineReason;
+  final String signatureHash;
+  final DateTime? requestedAt;
+  final DateTime? signedAt;
+  final DateTime? expiresAt;
+
+  factory ElectronicSignature.fromJson(Map<String, dynamic> json) {
+    return ElectronicSignature(
+      id: _asNullableInt(json['id']),
+      requestId: _asNullableInt(json['request_id']),
+      signerId: _asNullableInt(json['signer_id']),
+      signer: _asNullableString(json['signer']),
+      status: _asString(json['status']),
+      consentText: _asString(json['consent_text']),
+      declineReason: _asString(json['decline_reason']),
+      signatureHash: _asString(json['signature_hash']),
+      requestedAt: _asDateTime(json['requested_at']),
+      signedAt: _asDateTime(json['signed_at']),
+      expiresAt: _asDateTime(json['expires_at']),
+    );
+  }
+}
+
 class WorkflowOption {
   const WorkflowOption({
     required this.id,

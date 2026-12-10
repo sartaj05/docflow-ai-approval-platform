@@ -599,6 +599,12 @@ class _RequestDetailContent extends StatelessWidget {
                     onDownload: onDownloadCertificate,
                     downloading: certificateDownloading,
                   ),
+                  const SizedBox(height: 16),
+                  _SignatureCard(
+                    repository: watchRepository,
+                    requestId: request.id,
+                    currentUserId: currentUserId,
+                  ),
                 ],
                 const SizedBox(height: 16),
                 RequestWatchCard(
@@ -858,6 +864,278 @@ class _CertificateCardState extends State<_CertificateCard> {
       ),
     );
   }
+}
+
+class _SignatureCard extends StatefulWidget {
+  const _SignatureCard({
+    required this.repository,
+    required this.requestId,
+    required this.currentUserId,
+  });
+
+  final RequestsRepository repository;
+  final int requestId;
+  final int? currentUserId;
+
+  @override
+  State<_SignatureCard> createState() => _SignatureCardState();
+}
+
+class _SignatureCardState extends State<_SignatureCard> {
+  late Future<ElectronicSignature> _signatureFuture;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _signatureFuture = widget.repository.fetchSignature(widget.requestId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: FutureBuilder<ElectronicSignature>(
+          future: _signatureFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return Text(_errorMessage(snapshot.error));
+            }
+            final signature = snapshot.data;
+            if (signature == null) return const SizedBox.shrink();
+            final canSign =
+                signature.status == 'PENDING' &&
+                signature.signerId == widget.currentUserId;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _signatureIcon(signature.status),
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Electronic signature',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Chip(label: Text(_humanize(signature.status))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (signature.status == 'NOT_REQUESTED')
+                  const Text('Request an electronic signature after approval.'),
+                if (signature.signer != null)
+                  _DetailRow(label: 'Signer', value: signature.signer!),
+                if (signature.requestedAt != null)
+                  _DetailRow(
+                    label: 'Requested',
+                    value: _formatDateTime(context, signature.requestedAt),
+                  ),
+                if (signature.signedAt != null)
+                  _DetailRow(
+                    label: 'Signed',
+                    value: _formatDateTime(context, signature.signedAt),
+                  ),
+                if (signature.declineReason.isNotEmpty)
+                  _DetailRow(
+                    label: 'Decline reason',
+                    value: signature.declineReason,
+                  ),
+                if (signature.signatureHash.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Signature hash',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    signature.signatureHash,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    if (signature.status == 'NOT_REQUESTED')
+                      FilledButton.tonalIcon(
+                        onPressed: _busy ? null : _requestSignature,
+                        icon: _busy
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.send_outlined),
+                        label: const Text('Request signature'),
+                      ),
+                    if (canSign) ...[
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _sign,
+                        icon: const Icon(Icons.draw_outlined),
+                        label: const Text('Sign electronically'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _decline,
+                        icon: const Icon(Icons.cancel_outlined),
+                        label: const Text('Decline'),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _reload() {
+    setState(
+      () =>
+          _signatureFuture = widget.repository.fetchSignature(widget.requestId),
+    );
+  }
+
+  Future<void> _requestSignature() async {
+    await _runAction(
+      () => widget.repository.requestSignature(widget.requestId),
+      successMessage: 'Electronic signature requested.',
+    );
+  }
+
+  Future<void> _sign() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign electronically?'),
+        content: const Text(
+          'I agree to sign this approval electronically and confirm that this action represents my approval.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('I consent and sign'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runAction(
+      () => widget.repository.signRequest(widget.requestId),
+      successMessage: 'Electronic signature completed.',
+    );
+  }
+
+  Future<void> _decline() async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _SignatureDeclineDialog(),
+    );
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
+    await _runAction(
+      () => widget.repository.declineSignature(
+        widget.requestId,
+        reason: reason.trim(),
+      ),
+      successMessage: 'Electronic signature declined.',
+    );
+  }
+
+  Future<void> _runAction(
+    Future<ElectronicSignature> Function() action, {
+    required String successMessage,
+  }) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _reload();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successMessage)));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_errorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
+}
+
+class _SignatureDeclineDialog extends StatefulWidget {
+  const _SignatureDeclineDialog();
+
+  @override
+  State<_SignatureDeclineDialog> createState() =>
+      _SignatureDeclineDialogState();
+}
+
+class _SignatureDeclineDialogState extends State<_SignatureDeclineDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Decline signature'),
+      content: TextField(
+        controller: _controller,
+        minLines: 3,
+        maxLines: 6,
+        decoration: const InputDecoration(
+          labelText: 'Reason',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Decline'),
+        ),
+      ],
+    );
+  }
+}
+
+IconData _signatureIcon(String status) {
+  return switch (status) {
+    'SIGNED' => Icons.verified_outlined,
+    'DECLINED' || 'EXPIRED' => Icons.cancel_outlined,
+    'PENDING' => Icons.draw_outlined,
+    _ => Icons.edit_document,
+  };
 }
 
 class _RequestActionPanel extends StatelessWidget {

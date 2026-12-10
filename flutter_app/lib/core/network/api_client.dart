@@ -267,6 +267,76 @@ class ApiClient {
     return response;
   }
 
+  Future<Map<String, dynamic>> fetchSignature({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/signature/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> requestSignature({
+    required String token,
+    required int requestId,
+    int? signerId,
+    String? expiresAt,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (signerId != null) payload['signer_id'] = signerId;
+    if (expiresAt != null && expiresAt.isNotEmpty) {
+      payload['expires_at'] = expiresAt;
+    }
+    final response = await _client.post(
+      _endpoint('requests/$requestId/signature/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> signRequest({
+    required String token,
+    required int requestId,
+    String consentText = 'I agree to sign this approval electronically.',
+  }) {
+    return _signatureAction(
+      token: token,
+      requestId: requestId,
+      action: 'sign',
+      payload: {'consent': true, 'consent_text': consentText},
+    );
+  }
+
+  Future<Map<String, dynamic>> declineSignature({
+    required String token,
+    required int requestId,
+    required String reason,
+  }) {
+    return _signatureAction(
+      token: token,
+      requestId: requestId,
+      action: 'decline',
+      payload: {'reason': reason},
+    );
+  }
+
+  Future<Map<String, dynamic>> _signatureAction({
+    required String token,
+    required int requestId,
+    required String action,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/signature/$action/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchApprovalInbox(String token) async {
     final response = await _client.get(
       _endpoint('inbox/'),

@@ -197,6 +197,52 @@ class RequestsRepository {
     return apiClient.downloadCertificatePdf(token: token, requestId: requestId);
   }
 
+  Future<ElectronicSignature> fetchSignature(int requestId) async {
+    final response = await apiClient.fetchSignature(
+      token: token,
+      requestId: requestId,
+    );
+    return ElectronicSignature.fromJson(response);
+  }
+
+  Future<ElectronicSignature> requestSignature(
+    int requestId, {
+    int? signerId,
+    String? expiresAt,
+  }) async {
+    final response = await apiClient.requestSignature(
+      token: token,
+      requestId: requestId,
+      signerId: signerId,
+      expiresAt: expiresAt,
+    );
+    return ElectronicSignature.fromJson(response);
+  }
+
+  Future<ElectronicSignature> signRequest(
+    int requestId, {
+    String consentText = 'I agree to sign this approval electronically.',
+  }) async {
+    final response = await apiClient.signRequest(
+      token: token,
+      requestId: requestId,
+      consentText: consentText,
+    );
+    return ElectronicSignature.fromJson(response);
+  }
+
+  Future<ElectronicSignature> declineSignature(
+    int requestId, {
+    required String reason,
+  }) async {
+    final response = await apiClient.declineSignature(
+      token: token,
+      requestId: requestId,
+      reason: reason,
+    );
+    return ElectronicSignature.fromJson(response);
+  }
+
   Future<WatchState> setWatching({
     required int requestId,
     required bool watching,
