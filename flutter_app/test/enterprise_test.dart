@@ -9,15 +9,18 @@ void main() {
   test('loads enterprise users, SSO, SCIM, webhooks, and templates', () async {
     final client = _FakeHttpClient((request) {
       final path = request.url.path;
-      if (path.endsWith('/delegation-candidates/')) {
+      if (path.endsWith('/users/')) {
         return http.Response(
           jsonEncode([
             {
               'id': 1,
               'username': 'alex',
+              'email': 'alex@example.com',
               'name': 'Alex Reviewer',
+              'full_name': 'Alex Reviewer',
               'role': 'APPROVER',
               'department': 'Finance',
+              'is_active': true,
             },
           ]),
           200,
@@ -53,6 +56,9 @@ void main() {
           ]),
           200,
         );
+      }
+      if (path.endsWith('/webhooks/deliveries/')) {
+        return http.Response('[]', 200);
       }
       if (path.endsWith('/webhooks/')) {
         return http.Response(
