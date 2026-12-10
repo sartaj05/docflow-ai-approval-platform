@@ -12,6 +12,8 @@ import 'features/audit/data/audit_repository.dart';
 import 'features/audit/presentation/audit_page.dart';
 import 'features/ai_governance/data/ai_governance_repository.dart';
 import 'features/ai_governance/presentation/ai_governance_page.dart';
+import 'features/billing/data/billing_repository.dart';
+import 'features/billing/presentation/billing_page.dart';
 import 'features/compliance/data/compliance_repository.dart';
 import 'features/compliance/presentation/compliance_page.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
@@ -53,6 +55,7 @@ class AppShell extends StatefulWidget {
     this.aiGovernanceRepository,
     this.platformRepository,
     this.operationsRepository,
+    this.billingRepository,
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
@@ -75,6 +78,7 @@ class AppShell extends StatefulWidget {
   final AIGovernanceRepository? aiGovernanceRepository;
   final PlatformRepository? platformRepository;
   final OperationsRepository? operationsRepository;
+  final BillingRepository? billingRepository;
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
@@ -268,6 +272,17 @@ class _AppShellState extends State<AppShell> {
             'Service accounts, API keys, automation rules, and execution history.',
         backendPath: 'GET/POST /service-accounts/ and /automation/rules/',
         icon: Icons.auto_fix_high_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Billing',
+      icon: Icons.credit_score_outlined,
+      selectedIcon: Icons.credit_score,
+      page: PlaceholderPage(
+        title: 'Billing',
+        description: 'Subscription plans, quotas, and current-period usage.',
+        backendPath: 'GET /billing/plans/ and /billing/usage/',
+        icon: Icons.credit_score_outlined,
       ),
     ),
   ];
@@ -685,6 +700,21 @@ class _AppShellState extends State<AppShell> {
         icon: Icons.auto_fix_high_outlined,
         selectedIcon: Icons.auto_fix_high,
         page: OperationsPage(repository: operationsRepository),
+      );
+    }
+    final billingRepository = widget.billingRepository;
+    if (billingRepository != null && currentUserProfile != null) {
+      final billingIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Billing',
+      );
+      destinations[billingIndex] = _Destination(
+        label: 'Billing',
+        icon: Icons.credit_score_outlined,
+        selectedIcon: Icons.credit_score,
+        page: BillingPage(
+          repository: billingRepository,
+          canManage: currentUserProfile.role == 'ORG_ADMIN',
+        ),
       );
     }
     return destinations;

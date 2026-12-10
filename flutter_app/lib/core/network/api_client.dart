@@ -1379,6 +1379,49 @@ class ApiClient {
     return _decodeList(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchBillingPlans(String token) async {
+    final response = await _client.get(
+      _endpoint('billing/plans/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> fetchBillingSubscription(String token) async {
+    final response = await _client.get(
+      _endpoint('billing/subscription/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateBillingSubscription({
+    required String token,
+    required String planCode,
+    String? status,
+    String? externalCustomerId,
+  }) async {
+    final payload = <String, dynamic>{'plan_code': planCode};
+    if (status != null && status.isNotEmpty) payload['status'] = status;
+    if (externalCustomerId != null && externalCustomerId.isNotEmpty) {
+      payload['external_customer_id'] = externalCustomerId;
+    }
+    final response = await _client.post(
+      _endpoint('billing/subscription/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchBillingUsage(String token) async {
+    final response = await _client.get(
+      _endpoint('billing/usage/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchSearchSuggestions({
     required String token,
     required String query,

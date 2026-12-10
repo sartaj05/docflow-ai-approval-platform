@@ -7,6 +7,7 @@ import '../../admin/data/admin_repository.dart';
 import '../../ai_governance/data/ai_governance_repository.dart';
 import '../../approvals/data/approvals_repository.dart';
 import '../../audit/data/audit_repository.dart';
+import '../../billing/data/billing_repository.dart';
 import '../../compliance/data/compliance_repository.dart';
 import '../../documents/data/documents_repository.dart';
 import '../../documents/data/document_security_repository.dart';
@@ -99,6 +100,10 @@ class _AuthGateState extends State<AuthGate> {
           token: session.token,
         ),
         operationsRepository: OperationsRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+        ),
+        billingRepository: BillingRepository(
           apiClient: widget.repository.apiClient,
           token: session.token,
         ),
