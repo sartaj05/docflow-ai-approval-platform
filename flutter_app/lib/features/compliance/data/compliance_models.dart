@@ -3,11 +3,15 @@ class ComplianceWorkspace {
     required this.summary,
     required this.legalHolds,
     required this.dsarExports,
+    required this.evidencePacks,
+    required this.attestationSchedules,
   });
 
   final ComplianceSummary summary;
   final List<LegalHold> legalHolds;
   final List<DataSubjectExport> dsarExports;
+  final List<ComplianceEvidencePack> evidencePacks;
+  final List<ComplianceAttestationSchedule> attestationSchedules;
 }
 
 class ComplianceSummary {
@@ -132,6 +136,87 @@ class DataSubjectExport {
       errorMessage: _asString(json['error_message']),
       completedAt: _asDateTime(json['completed_at']),
       createdAt: _asDateTime(json['created_at']),
+    );
+  }
+}
+
+class ComplianceEvidencePack {
+  const ComplianceEvidencePack({
+    required this.id,
+    required this.name,
+    required this.periodStart,
+    required this.periodEnd,
+    required this.status,
+    required this.evidence,
+    required this.checksum,
+    required this.generatedAt,
+    required this.errorMessage,
+  });
+
+  final int id;
+  final String name;
+  final DateTime? periodStart;
+  final DateTime? periodEnd;
+  final String status;
+  final Map<String, dynamic> evidence;
+  final String checksum;
+  final DateTime? generatedAt;
+  final String errorMessage;
+
+  factory ComplianceEvidencePack.fromJson(Map<String, dynamic> json) {
+    return ComplianceEvidencePack(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      periodStart: _asDateTime(json['period_start']),
+      periodEnd: _asDateTime(json['period_end']),
+      status: _asString(json['status']),
+      evidence: _asMap(json['evidence']),
+      checksum: _asString(json['checksum']),
+      generatedAt: _asDateTime(json['generated_at']),
+      errorMessage: _asString(json['error_message']),
+    );
+  }
+
+  int evidenceCount(String key) {
+    final value = _asMap(evidence[key]);
+    return _asInt(value['total'] ?? value['event_count']);
+  }
+}
+
+class ComplianceAttestationSchedule {
+  const ComplianceAttestationSchedule({
+    required this.id,
+    required this.name,
+    required this.cadence,
+    required this.recipientEmails,
+    required this.nextRunAt,
+    required this.lastRunAt,
+    required this.lastStatus,
+    required this.isActive,
+  });
+
+  final int id;
+  final String name;
+  final String cadence;
+  final List<String> recipientEmails;
+  final DateTime? nextRunAt;
+  final DateTime? lastRunAt;
+  final String lastStatus;
+  final bool isActive;
+
+  factory ComplianceAttestationSchedule.fromJson(Map<String, dynamic> json) {
+    final rawRecipients = json['recipient_emails'];
+    return ComplianceAttestationSchedule(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      cadence: _asString(json['cadence']),
+      recipientEmails: rawRecipients is List
+          ? rawRecipients.whereType<String>().toList(growable: false)
+          : const <String>[],
+      nextRunAt: _asDateTime(json['next_run_at']),
+      lastRunAt: _asDateTime(json['last_run_at']),
+      lastStatus: _asString(json['last_status']),
+      isActive: json['is_active'] == true,
     );
   }
 }

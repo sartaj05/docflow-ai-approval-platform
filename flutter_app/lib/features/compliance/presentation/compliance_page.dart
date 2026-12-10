@@ -67,6 +67,8 @@ class _CompliancePageState extends State<CompliancePage> {
                     onCreateLegalHold: _createLegalHold,
                     onReleaseLegalHold: _releaseLegalHold,
                     onCreateDsarExport: _createDsarExport,
+                    onCreateEvidencePack: _createEvidencePack,
+                    onCreateAttestationSchedule: _createAttestationSchedule,
                   );
                 },
               ),
@@ -170,6 +172,222 @@ class _CompliancePageState extends State<CompliancePage> {
       setState(() => _busyAction = null);
       _showError(error);
     }
+  }
+
+  Future<void> _createEvidencePack() async {
+    final data = await _showEvidencePackDialog();
+    if (data == null) return;
+    setState(() => _busyAction = 'create-evidence');
+    try {
+      await widget.repository.createEvidencePack(
+        name: data['name']!,
+        periodStart: data['periodStart']!,
+        periodEnd: data['periodEnd']!,
+      );
+      if (!mounted) return;
+      setState(() {
+        _busyAction = null;
+        _workspaceFuture = widget.repository.fetchWorkspace();
+      });
+      _showMessage('Evidence pack generated.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busyAction = null);
+      _showError(error);
+    }
+  }
+
+  Future<void> _createAttestationSchedule() async {
+    final data = await _showAttestationScheduleDialog();
+    if (data == null) return;
+    setState(() => _busyAction = 'create-attestation');
+    try {
+      await widget.repository.createAttestationSchedule(
+        name: data['name']!,
+        cadence: data['cadence']!,
+        recipientEmails: data['recipientEmails']!
+            .split(',')
+            .map((email) => email.trim())
+            .where((email) => email.isNotEmpty)
+            .toList(growable: false),
+      );
+      if (!mounted) return;
+      setState(() {
+        _busyAction = null;
+        _workspaceFuture = widget.repository.fetchWorkspace();
+      });
+      _showMessage('Attestation schedule created.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busyAction = null);
+      _showError(error);
+    }
+  }
+
+  Future<Map<String, String>?> _showEvidencePackDialog() {
+    final formKey = GlobalKey<FormState>();
+    final now = DateTime.now();
+    final nameController = TextEditingController();
+    final startController = TextEditingController(
+      text: _dateString(DateTime(now.year, now.month, 1)),
+    );
+    final endController = TextEditingController(text: _dateString(now));
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Generate evidence pack'),
+        content: SizedBox(
+          width: 480,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Pack name',
+                      hintText: 'December compliance evidence',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: startController,
+                    decoration: const InputDecoration(
+                      labelText: 'Period start',
+                      hintText: 'YYYY-MM-DD',
+                    ),
+                    validator: _dateValidator,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: endController,
+                    decoration: const InputDecoration(
+                      labelText: 'Period end',
+                      hintText: 'YYYY-MM-DD',
+                    ),
+                    validator: _dateValidator,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              Navigator.pop(context, {
+                'name': nameController.text.trim(),
+                'periodStart': startController.text.trim(),
+                'periodEnd': endController.text.trim(),
+              });
+            },
+            child: const Text('Generate pack'),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      nameController.dispose();
+      startController.dispose();
+      endController.dispose();
+    });
+  }
+
+  Future<Map<String, String>?> _showAttestationScheduleDialog() {
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController();
+    final recipientsController = TextEditingController();
+    var cadence = 'MONTHLY';
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Create attestation schedule'),
+          content: SizedBox(
+            width: 480,
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    autofocus: true,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a schedule name.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: cadence,
+                    decoration: const InputDecoration(labelText: 'Cadence'),
+                    items: const [
+                      DropdownMenuItem(value: 'WEEKLY', child: Text('Weekly')),
+                      DropdownMenuItem(
+                        value: 'MONTHLY',
+                        child: Text('Monthly'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'QUARTERLY',
+                        child: Text('Quarterly'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => cadence = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: recipientsController,
+                    decoration: const InputDecoration(
+                      labelText: 'Recipient emails',
+                      hintText: 'security@example.com, audit@example.com',
+                    ),
+                    validator: (value) =>
+                        value == null ||
+                            value
+                                .split(',')
+                                .map((email) => email.trim())
+                                .where((email) => email.isNotEmpty)
+                                .isEmpty
+                        ? 'Enter at least one email.'
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) return;
+                Navigator.pop(context, {
+                  'name': nameController.text.trim(),
+                  'cadence': cadence,
+                  'recipientEmails': recipientsController.text.trim(),
+                });
+              },
+              child: const Text('Create schedule'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      nameController.dispose();
+      recipientsController.dispose();
+    });
   }
 
   Future<Map<String, Object?>?> _showLegalHoldDialog() {
@@ -348,6 +566,8 @@ class _WorkspaceContent extends StatelessWidget {
     required this.onCreateLegalHold,
     required this.onReleaseLegalHold,
     required this.onCreateDsarExport,
+    required this.onCreateEvidencePack,
+    required this.onCreateAttestationSchedule,
   });
 
   final ComplianceWorkspace workspace;
@@ -357,6 +577,8 @@ class _WorkspaceContent extends StatelessWidget {
   final VoidCallback onCreateLegalHold;
   final ValueChanged<LegalHold> onReleaseLegalHold;
   final VoidCallback onCreateDsarExport;
+  final VoidCallback onCreateEvidencePack;
+  final VoidCallback onCreateAttestationSchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -404,6 +626,36 @@ class _WorkspaceContent extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         _RequestStatusCard(statuses: workspace.summary.requestsByStatus),
+        const SizedBox(height: 20),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final packs = _EvidencePacksCard(
+              packs: workspace.evidencePacks,
+              canManage: canManage,
+              busy: busyAction == 'create-evidence',
+              onCreate: onCreateEvidencePack,
+            );
+            final schedules = _AttestationSchedulesCard(
+              schedules: workspace.attestationSchedules,
+              canManage: canManage,
+              busy: busyAction == 'create-attestation',
+              onCreate: onCreateAttestationSchedule,
+            );
+            if (constraints.maxWidth < 760) {
+              return Column(
+                children: [packs, const SizedBox(height: 16), schedules],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: packs),
+                const SizedBox(width: 16),
+                Expanded(child: schedules),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -798,6 +1050,147 @@ class _DsarTile extends StatelessWidget {
   }
 }
 
+class _EvidencePacksCard extends StatelessWidget {
+  const _EvidencePacksCard({
+    required this.packs,
+    required this.canManage,
+    required this.busy,
+    required this.onCreate,
+  });
+
+  final List<ComplianceEvidencePack> packs;
+  final bool canManage;
+  final bool busy;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ComplianceCard(
+      title: 'Evidence packs',
+      icon: Icons.inventory_2_outlined,
+      action: canManage
+          ? TextButton.icon(
+              onPressed: busy ? null : onCreate,
+              icon: busy
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add),
+              label: const Text('Generate'),
+            )
+          : null,
+      child: packs.isEmpty
+          ? const _CardEmpty(message: 'No evidence packs generated yet.')
+          : Column(
+              children: [
+                for (final pack in packs) _EvidencePackTile(pack: pack),
+              ],
+            ),
+    );
+  }
+}
+
+class _EvidencePackTile extends StatelessWidget {
+  const _EvidencePackTile({required this.pack});
+
+  final ComplianceEvidencePack pack;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = pack.status == 'GENERATED'
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.error;
+    final checksum = pack.checksum.length > 12
+        ? '${pack.checksum.substring(0, 12)}…'
+        : pack.checksum;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: statusColor.withValues(alpha: 0.12),
+        child: Icon(Icons.fact_check_outlined, color: statusColor),
+      ),
+      title: Text(pack.name),
+      subtitle: Text(
+        '${_humanize(pack.status)} · ${_dateRange(pack.periodStart, pack.periodEnd)}'
+        '${checksum.isEmpty ? '' : ' · $checksum'}',
+      ),
+      trailing: Text('#${pack.id}'),
+    );
+  }
+}
+
+class _AttestationSchedulesCard extends StatelessWidget {
+  const _AttestationSchedulesCard({
+    required this.schedules,
+    required this.canManage,
+    required this.busy,
+    required this.onCreate,
+  });
+
+  final List<ComplianceAttestationSchedule> schedules;
+  final bool canManage;
+  final bool busy;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ComplianceCard(
+      title: 'Attestation schedules',
+      icon: Icons.event_repeat_outlined,
+      action: canManage
+          ? TextButton.icon(
+              onPressed: busy ? null : onCreate,
+              icon: busy
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add),
+              label: const Text('New'),
+            )
+          : null,
+      child: schedules.isEmpty
+          ? const _CardEmpty(message: 'No recurring attestations configured.')
+          : Column(
+              children: [
+                for (final schedule in schedules)
+                  _AttestationScheduleTile(schedule: schedule),
+              ],
+            ),
+    );
+  }
+}
+
+class _AttestationScheduleTile extends StatelessWidget {
+  const _AttestationScheduleTile({required this.schedule});
+
+  final ComplianceAttestationSchedule schedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = schedule.isActive
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final recipients = schedule.recipientEmails.isEmpty
+        ? 'No recipients'
+        : schedule.recipientEmails.join(', ');
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: statusColor.withValues(alpha: 0.12),
+        child: Icon(Icons.schedule_outlined, color: statusColor),
+      ),
+      title: Text(schedule.name),
+      subtitle: Text(
+        '${_humanize(schedule.cadence)} · Next ${_dateLabel(schedule.nextRunAt)}\n$recipients',
+      ),
+      isThreeLine: true,
+      trailing: Chip(label: Text(schedule.isActive ? 'Active' : 'Paused')),
+    );
+  }
+}
+
 class _RequestStatusCard extends StatelessWidget {
   const _RequestStatusCard({required this.statuses});
 
@@ -941,6 +1334,24 @@ String _humanize(String value) {
             : '${part[0].toUpperCase()}${part.substring(1)}',
       )
       .join(' ');
+}
+
+String? _dateValidator(String? value) {
+  return DateTime.tryParse(value?.trim() ?? '') == null
+      ? 'Use a valid date in YYYY-MM-DD format.'
+      : null;
+}
+
+String _dateString(DateTime date) {
+  return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+}
+
+String _dateLabel(DateTime? date) {
+  return date == null ? 'Not scheduled' : _dateString(date);
+}
+
+String _dateRange(DateTime? start, DateTime? end) {
+  return '${_dateLabel(start)} to ${_dateLabel(end)}';
 }
 
 String _errorMessage(Object? error) {

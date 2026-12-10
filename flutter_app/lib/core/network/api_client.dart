@@ -817,6 +817,61 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchEvidencePacks(String token) async {
+    final response = await _client.get(
+      _endpoint('compliance/evidence-packs/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createEvidencePack({
+    required String token,
+    required String name,
+    required String periodStart,
+    required String periodEnd,
+  }) async {
+    final payload = <String, dynamic>{
+      'name': name,
+      'period_start': periodStart,
+      'period_end': periodEnd,
+    };
+    final response = await _client.post(
+      _endpoint('compliance/evidence-packs/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAttestationSchedules(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('compliance/attestations/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createAttestationSchedule({
+    required String token,
+    required String name,
+    required String cadence,
+    required List<String> recipientEmails,
+  }) async {
+    final response = await _client.post(
+      _endpoint('compliance/attestations/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'name': name,
+        'cadence': cadence,
+        'recipient_emails': recipientEmails,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> verifyAuditChain(String token) async {
     final response = await _client.get(
       _endpoint('audit-logs/verify/'),

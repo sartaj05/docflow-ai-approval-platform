@@ -90,6 +90,7 @@ class _AuthGateState extends State<AuthGate> {
         complianceRepository: ComplianceRepository(
           apiClient: widget.repository.apiClient,
           token: session.token,
+          canManage: session.profile.role == 'ORG_ADMIN',
         ),
         aiGovernanceRepository: AIGovernanceRepository(
           apiClient: widget.repository.apiClient,

@@ -23,6 +23,14 @@ void main() {
           request.url.path == '/api/v1/compliance/dsar/') {
         return http.Response(jsonEncode([_dsar]), 200);
       }
+      if (request.method == 'GET' &&
+          request.url.path == '/api/v1/compliance/evidence-packs/') {
+        return http.Response('[]', 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/api/v1/compliance/attestations/') {
+        return http.Response('[]', 200);
+      }
       if (request.method == 'POST' &&
           request.url.path == '/api/v1/compliance/legal-holds/') {
         expect(jsonDecode((request as http.Request).body), {
@@ -89,6 +97,10 @@ void main() {
       }
       if (request.url.path == '/api/v1/compliance/dsar/') {
         return http.Response(jsonEncode([_dsar]), 200);
+      }
+      if (request.url.path == '/api/v1/compliance/evidence-packs/' ||
+          request.url.path == '/api/v1/compliance/attestations/') {
+        return http.Response('[]', 200);
       }
       fail('Unexpected ${request.method} ${request.url}');
     });
