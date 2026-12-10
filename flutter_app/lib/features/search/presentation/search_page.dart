@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../data/search_models.dart';
 import '../data/search_repository.dart';
+import 'search_enhancements_page.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, required this.repository});
@@ -95,6 +96,12 @@ class _SearchPageState extends State<SearchPage> {
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _openSearchEnhancements,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: const Text('Semantic search & alerts'),
                 ),
                 const SizedBox(height: 18),
                 _SearchControls(
@@ -326,6 +333,14 @@ class _SearchPageState extends State<SearchPage> {
       SnackBar(
         content: Text(_errorMessage(error)),
         backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
+  }
+
+  Future<void> _openSearchEnhancements() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchEnhancementsPage(repository: widget.repository),
       ),
     );
   }

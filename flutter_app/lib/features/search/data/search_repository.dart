@@ -38,6 +38,63 @@ class SearchRepository {
     return apiClient.fetchSearchSuggestions(token: token, query: query.trim());
   }
 
+  Future<SemanticSearchResults> semanticSearch({
+    required String query,
+    Map<String, String> filters = const {},
+  }) async {
+    final response = await apiClient.semanticSearch(
+      token: token,
+      query: query,
+      filters: filters,
+    );
+    return SemanticSearchResults.fromJson(response);
+  }
+
+  Future<List<SearchAlert>> fetchAlerts() async {
+    final response = await apiClient.fetchSearchAlerts(token);
+    return response.map(SearchAlert.fromJson).toList(growable: false);
+  }
+
+  Future<SearchAlert> createAlert({
+    required String name,
+    required String query,
+    Map<String, dynamic> filters = const {},
+    String frequency = 'DAILY',
+  }) async {
+    final response = await apiClient.createSearchAlert(
+      token: token,
+      name: name,
+      query: query,
+      filters: filters,
+      frequency: frequency,
+    );
+    return SearchAlert.fromJson(response);
+  }
+
+  Future<SearchAlert> updateAlert({
+    required int alertId,
+    String? name,
+    String? query,
+    Map<String, dynamic>? filters,
+    String? frequency,
+    bool? isActive,
+  }) async {
+    final response = await apiClient.updateSearchAlert(
+      token: token,
+      alertId: alertId,
+      name: name,
+      query: query,
+      filters: filters,
+      frequency: frequency,
+      isActive: isActive,
+    );
+    return SearchAlert.fromJson(response);
+  }
+
+  Future<void> deleteAlert(int alertId) {
+    return apiClient.deleteSearchAlert(token: token, alertId: alertId);
+  }
+
   Future<List<SavedSearchFilter>> fetchSavedFilters() async {
     final response = await apiClient.fetchSavedSearchFilters(token);
     return response.map(SavedSearchFilter.fromJson).toList(growable: false);

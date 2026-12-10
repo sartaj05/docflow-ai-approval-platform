@@ -1208,6 +1208,83 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> semanticSearch({
+    required String token,
+    required String query,
+    Map<String, String> filters = const {},
+  }) async {
+    final queryParameters = <String, String>{'q': query.trim(), ...filters};
+    final response = await _client.get(
+      _endpoint('search/semantic/', queryParameters: queryParameters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSearchAlerts(String token) async {
+    final response = await _client.get(
+      _endpoint('search/alerts/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createSearchAlert({
+    required String token,
+    required String name,
+    required String query,
+    required Map<String, dynamic> filters,
+    required String frequency,
+  }) async {
+    final response = await _client.post(
+      _endpoint('search/alerts/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'name': name,
+        'query': query,
+        'filters': filters,
+        'frequency': frequency,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateSearchAlert({
+    required String token,
+    required int alertId,
+    String? name,
+    String? query,
+    Map<String, dynamic>? filters,
+    String? frequency,
+    bool? isActive,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (name != null) payload['name'] = name;
+    if (query != null) payload['query'] = query;
+    if (filters != null) payload['filters'] = filters;
+    if (frequency != null) payload['frequency'] = frequency;
+    if (isActive != null) payload['is_active'] = isActive;
+    final response = await _client.patch(
+      _endpoint('search/alerts/$alertId/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> deleteSearchAlert({
+    required String token,
+    required int alertId,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('search/alerts/$alertId/'),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
   Future<List<Map<String, dynamic>>> fetchSearchSuggestions({
     required String token,
     required String query,
