@@ -549,6 +549,14 @@ DOCFLOW_APP_URL = config(
     default="http://127.0.0.1:8000",
 )
 
+SENTRY_DSN = config("SENTRY_DSN", default="")
+SENTRY_ENVIRONMENT = config("SENTRY_ENVIRONMENT", default="development")
+SENTRY_TRACES_SAMPLE_RATE = config(
+    "SENTRY_TRACES_SAMPLE_RATE",
+    default=0.0,
+    cast=float,
+)
+
 
 # ==============================
 # FILE UPLOAD SECURITY
