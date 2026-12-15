@@ -157,6 +157,148 @@ class UserProfile(models.Model):
         return self.get_role_display()
 
 
+class EmailVerificationToken(models.Model):
+    """Single-use, hashed token used to verify a user's email address."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="email_verification_tokens",
+    )
+    token_prefix = models.CharField(max_length=12)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "used_at"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    @property
+    def is_active(self):
+        return self.used_at is None and self.expires_at > timezone.now()
+
+    @classmethod
+    def issue(cls, user, *, lifetime_hours=24):
+        raw_token = secrets.token_urlsafe(32)
+        token = cls.objects.create(
+            user=user,
+            token_prefix=raw_token[:12],
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            expires_at=timezone.now() + timedelta(hours=lifetime_hours),
+        )
+        return token, raw_token
+
+    @classmethod
+    def consume(cls, raw_token):
+        if not raw_token:
+            return None
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        token = cls.objects.select_related("user").filter(
+            token_hash=token_hash,
+            used_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        ).first()
+        if not token:
+            return None
+        now = timezone.now()
+        updated = cls.objects.filter(pk=token.pk, used_at__isnull=True).update(
+            used_at=now
+        )
+        if not updated:
+            return None
+        token.used_at = now
+        return token
+
+
+class OrganizationInvitation(models.Model):
+    """Single-use invitation for joining an organization workspace."""
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="invitations",
+    )
+    email = models.EmailField()
+    role = models.CharField(
+        max_length=30,
+        choices=UserRole.choices,
+        default=UserRole.STAFF,
+    )
+    token_prefix = models.CharField(max_length=12)
+    token_hash = models.CharField(max_length=64, unique=True)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="sent_organization_invitations",
+        null=True,
+        blank=True,
+    )
+    accepted_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="accepted_organization_invitations",
+        null=True,
+        blank=True,
+    )
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(blank=True, null=True)
+    revoked_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "email"],
+                condition=models.Q(accepted_at__isnull=True, revoked_at__isnull=True),
+                name="unique_active_org_invitation_email",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "email"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    @property
+    def is_active(self):
+        return (
+            self.accepted_at is None
+            and self.revoked_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    @classmethod
+    def issue(cls, *, organization, email, role, invited_by=None, lifetime_days=7):
+        raw_token = secrets.token_urlsafe(32)
+        invitation = cls.objects.create(
+            organization=organization,
+            email=email.strip().lower(),
+            role=role,
+            token_prefix=raw_token[:12],
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            invited_by=invited_by,
+            expires_at=timezone.now() + timedelta(days=lifetime_days),
+        )
+        return invitation, raw_token
+
+    @classmethod
+    def consume(cls, raw_token):
+        if not raw_token:
+            return None
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        return cls.objects.select_related("organization").filter(
+            token_hash=token_hash,
+            accepted_at__isnull=True,
+            revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        ).first()
+
+
 class OrganizationMembership(models.Model):
     """Explicit tenant membership used for workspace switching and isolation."""
 

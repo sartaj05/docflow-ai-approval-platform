@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="card shadow-sm mx-auto" style="max-width: 620px;">
+        <div class="card-body p-4">
+            <h1 class="h4">{{ page_title }}</h1>
+            <p class="mb-4">{{ message }}</p>
+            <a class="btn btn-primary" href="{% url 'accounts:login' %}">Go to login</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

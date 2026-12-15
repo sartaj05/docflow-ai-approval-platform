@@ -1,9 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from apps.accounts.forms import (
     OrganizationRegistrationForm,
+    OrganizationInvitationAcceptForm,
     OrganizationUserCreateForm,
     OrganizationUserFilterForm,
     OrganizationUserPasswordResetForm,
@@ -16,7 +20,14 @@ from apps.accounts.forms import (
     OrganizationUserPasswordResetForm,
     OrganizationUserUpdateForm,
 )
-from apps.accounts.models import User, UserRole
+from apps.accounts.email_service import send_email_verification
+from apps.accounts.models import (
+    EmailVerificationToken,
+    OrganizationMembership,
+    OrganizationInvitation,
+    User,
+    UserRole,
+)
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
 from apps.accounts.forms import (
@@ -31,17 +42,26 @@ from apps.accounts.forms import (
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from apps.accounts.forms import (
+    OrganizationInvitationAcceptForm,
     OrganizationRegistrationForm,
     OrganizationUserCreateForm,
     OrganizationUserFilterForm,
     OrganizationUserPasswordResetForm,
     OrganizationUserUpdateForm,
 )
-from apps.accounts.models import User, UserRole
+from apps.accounts.email_service import send_email_verification
+from apps.accounts.models import (
+    EmailVerificationToken,
+    OrganizationInvitation,
+    User,
+    UserRole,
+)
 from apps.accounts.utils import get_dashboard_url_for_user
 from apps.audit.models import AuditAction
 from apps.audit.services.audit_logger import create_audit_log
@@ -159,6 +179,13 @@ def login_view(request):
 
                 if profile and not profile.is_active:
                     messages.error(request, "Your profile is inactive. Please contact admin.")
+                    return redirect("accounts:login")
+
+                if not user.is_superuser and not user.is_email_verified:
+                    messages.error(
+                        request,
+                        "Please verify your email address before signing in.",
+                    )
                     return redirect("accounts:login")
 
                 login(request, user)
@@ -352,10 +379,11 @@ def register_organization(request):
     if request.method == "POST":
         if form.is_valid():
             organization, user = form.save()
+            send_email_verification(user)
 
             messages.success(
                 request,
-                "Organization registered successfully. Please login with your admin account.",
+                "Organization registered successfully. Check your email to verify your account before signing in.",
             )
             return redirect("accounts:login")
 
@@ -367,6 +395,133 @@ def register_organization(request):
             "form": form,
         },
     )
+
+
+def verify_email(request, token):
+    verification = EmailVerificationToken.consume(token)
+    if not verification:
+        return render(
+            request,
+            "accounts/email_verification_result.html",
+            {
+                "page_title": "Email verification unavailable",
+                "verified": False,
+                "message": "This verification link is invalid, expired, or already used.",
+            },
+            status=400,
+        )
+
+    user = verification.user
+    user.is_email_verified = True
+    user.save(update_fields=["is_email_verified", "updated_at"])
+    return render(
+        request,
+        "accounts/email_verification_result.html",
+        {
+            "page_title": "Email verified",
+            "verified": True,
+            "message": "Your email address is verified. You can now sign in.",
+        },
+    )
+
+
+def accept_invitation(request, token):
+    invitation = OrganizationInvitation.consume(token)
+    if not invitation:
+        return render(
+            request,
+            "accounts/email_verification_result.html",
+            {
+                "page_title": "Invitation unavailable",
+                "verified": False,
+                "message": "This invitation is invalid, expired, revoked, or already accepted.",
+            },
+            status=400,
+        )
+
+    existing_user = User.objects.filter(email__iexact=invitation.email).first()
+    if existing_user and not request.user.is_authenticated:
+        messages.info(request, "Sign in with the invited email address to accept this invitation.")
+        return redirect(f"{reverse('accounts:login')}?next={request.path}")
+
+    if request.user.is_authenticated:
+        if request.user.email.casefold() != invitation.email.casefold():
+            return render(
+                request,
+                "accounts/email_verification_result.html",
+                {
+                    "page_title": "Invitation email mismatch",
+                    "verified": False,
+                    "message": "Sign in with the email address that received this invitation.",
+                },
+                status=403,
+            )
+        user = request.user
+        user.is_email_verified = True
+        user.save(update_fields=["is_email_verified", "updated_at"])
+        profile = user.profile
+        had_primary_organization = bool(profile.organization_id)
+        if not had_primary_organization:
+            profile.organization = invitation.organization
+            profile.role = invitation.role
+            profile.save(update_fields=["organization", "role", "updated_at"])
+        OrganizationMembership.objects.update_or_create(
+            user=user,
+            organization=invitation.organization,
+            defaults={
+                "role": invitation.role,
+                "is_active": True,
+                "is_default": not had_primary_organization,
+            },
+        )
+    else:
+        form = OrganizationInvitationAcceptForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=form.cleaned_data["username"],
+                    email=invitation.email,
+                    password=form.cleaned_data["password1"],
+                    full_name=form.cleaned_data["full_name"],
+                    is_active=True,
+                    is_email_verified=True,
+                )
+                profile = user.profile
+                profile.organization = invitation.organization
+                profile.role = invitation.role
+                profile.is_active = True
+                profile.save(update_fields=["organization", "role", "is_active", "updated_at"])
+                OrganizationMembership.objects.create(
+                    user=user,
+                    organization=invitation.organization,
+                    role=invitation.role,
+                    is_active=True,
+                    is_default=True,
+                )
+                invitation.accepted_user = user
+                invitation.accepted_at = timezone.now()
+                invitation.save(update_fields=["accepted_user", "accepted_at"])
+            login(request, user)
+            messages.success(request, "Invitation accepted. Welcome to DocFlow AI.")
+            return redirect(get_dashboard_url_for_user(user))
+
+        return render(
+            request,
+            "accounts/invitation_accept.html",
+            {
+                "page_title": "Accept organization invitation",
+                "form": form,
+                "invitation": invitation,
+            },
+        )
+
+    invitation.accepted_user = user
+    invitation.accepted_at = timezone.now()
+    invitation.save(update_fields=["accepted_user", "accepted_at"])
+    messages.success(request, f"You joined {invitation.organization.name}.")
+    return redirect(get_dashboard_url_for_user(user))
+
+
 def sync_profile_from_form(user_obj, form, organization):
     """
     This assumes your accounts app already creates user.profile automatically.

@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+
+{% block email_content %}
+<h2 style="margin-top:0;">Verify your email address</h2>
+<p>Hello {{ user.display_name }},</p>
+<p>Confirm your email address to activate access to your DocFlow AI organization workspace.</p>
+<p style="margin:26px 0;"><a href="{{ verification_url }}" style="background:#2563eb;color:#ffffff;padding:12px 18px;border-radius:8px;text-decoration:none;">Verify email</a></p>
+<p style="font-size:13px;color:#6b7280;">This link expires in 24 hours and can only be used once.</p>
+{% endblock %}

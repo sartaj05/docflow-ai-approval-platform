@@ -72,6 +72,7 @@ from apps.api.accounting_views import AccountingIntegrationSyncView, AccountingI
 from apps.api.data_migration_views import DataMigrationDetailView, DataMigrationRestoreView, DataMigrationView
 from apps.api.tenant_key_views import TenantEncryptionKeyView
 from apps.api.platform_views import OrganizationFeatureFlagView, OrganizationPlatformSettingsView
+from apps.api.invitation_views import OrganizationInvitationView
 
 
 urlpatterns = [
@@ -120,6 +121,7 @@ urlpatterns = [
     path("identity/providers/", IdentityProviderConfigView.as_view(), name="identity-provider-config"),
     path("identity/scim-tokens/", SCIMTokenView.as_view(), name="scim-token-list"),
     path("users/", UserAdminListView.as_view(), name="user-admin-list"),
+    path("invitations/", OrganizationInvitationView.as_view(), name="organization-invitations"),
     path("users/<int:pk>/", UserAdminDetailView.as_view(), name="user-admin-detail"),
     path(
         "users/<int:pk>/reset-password/",

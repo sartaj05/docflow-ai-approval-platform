@@ -18,6 +18,16 @@ urlpatterns = [
         views.register_organization,
         name="register_organization",
     ),
+    path(
+        "verify-email/<str:token>/",
+        views.verify_email,
+        name="verify_email",
+    ),
+    path(
+        "invitations/<str:token>/accept/",
+        views.accept_invitation,
+        name="accept_invitation",
+    ),
 
     # Organization user management
     path("users/", views.organization_user_list, name="org_user_list"),

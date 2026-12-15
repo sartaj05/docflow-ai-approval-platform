@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+
+{% block email_content %}
+<h2 style="margin-top:0;">You have been invited</h2>
+<p>You have been invited to join <strong>{{ invitation.organization.name }}</strong> on DocFlow AI as <strong>{{ invitation.get_role_display }}</strong>.</p>
+<p style="margin:26px 0;"><a href="{{ invitation_url }}" style="background:#2563eb;color:#ffffff;padding:12px 18px;border-radius:8px;text-decoration:none;">Accept invitation</a></p>
+<p style="font-size:13px;color:#6b7280;">This invitation expires on {{ invitation.expires_at|date:"M j, Y H:i T" }} and can only be used once.</p>
+{% endblock %}

@@ -603,6 +603,7 @@ class OrganizationRegistrationForm(forms.Form):
             password=self.cleaned_data["admin_password1"],
             full_name=self.cleaned_data["admin_full_name"],
             is_active=True,
+            is_email_verified=False,
         )
 
         profile = getattr(user, "profile", None)
@@ -625,6 +626,67 @@ class OrganizationRegistrationForm(forms.Form):
             )
 
         return organization, user
+
+
+class OrganizationInvitationAcceptForm(forms.Form):
+    full_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Your full name",
+                "autocomplete": "name",
+            }
+        ),
+    )
+    username = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Choose a username",
+                "autocomplete": "username",
+            }
+        ),
+    )
+    password1 = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Create a password",
+                "autocomplete": "new-password",
+            }
+        ),
+    )
+    password2 = forms.CharField(
+        label="Confirm password",
+        widget=forms.PasswordInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Confirm your password",
+                "autocomplete": "new-password",
+            }
+        ),
+    )
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("That username is already in use.")
+        return username
+
+    def clean_password1(self):
+        password = self.cleaned_data["password1"]
+        validate_password(password)
+        return password
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get("password1") and cleaned_data.get("password2"):
+            if cleaned_data["password1"] != cleaned_data["password2"]:
+                self.add_error("password2", "Passwords do not match.")
+        return cleaned_data
     
 class UserSignatureSettingsForm(forms.ModelForm):
     class Meta:
