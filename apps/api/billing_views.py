@@ -3,12 +3,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
+from apps.accounts.services.role_permissions import has_role_permission
 from apps.organizations.models import OrganizationSubscription, SubscriptionPlan
 from apps.organizations.services.billing import usage_summary
-
-
-def _is_admin(user):
-    return user.is_superuser or getattr(getattr(user, "profile", None), "role", "") == "ORG_ADMIN"
 
 
 class BillingPlanView(APIView):
@@ -48,9 +45,9 @@ class BillingSubscriptionView(APIView):
         })
 
     def post(self, request):
-        if not _is_admin(request.user):
-            return Response({"detail": "Only organization admins can manage billing."}, status=403)
         organization = get_user_organization(request.user)
+        if not has_role_permission(request.user, "billing.manage", organization):
+            return Response({"detail": "Only organization admins can manage billing."}, status=403)
         plan = SubscriptionPlan.objects.filter(
             code=request.data.get("plan_code"),
             is_active=True,

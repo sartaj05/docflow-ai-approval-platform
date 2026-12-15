@@ -7,8 +7,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.email_service import send_organization_invitation
 from apps.accounts.models import OrganizationInvitation, UserRole
-from apps.api.identity_views import is_org_admin
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
+from apps.accounts.services.role_permissions import has_role_permission
 
 
 MANAGED_INVITATION_ROLES = {
@@ -20,13 +20,12 @@ class OrganizationInvitationView(APIView):
     permission_classes = [IsAuthenticated, HasActiveWorkspace]
 
     def post(self, request):
-        if not is_org_admin(request.user):
+        organization = get_user_organization(request.user)
+        if not has_role_permission(request.user, "invitations.manage", organization):
             return Response(
-                {"detail": "Only organization admins can send invitations."},
+                {"detail": "You do not have permission to send invitations."},
                 status=403,
             )
-
-        organization = get_user_organization(request.user)
         email = str(request.data.get("email", "")).strip().lower()
         role = str(request.data.get("role", UserRole.STAFF)).strip().upper()
         if not email:
@@ -68,12 +67,12 @@ class OrganizationInvitationView(APIView):
         )
 
     def get(self, request):
-        if not is_org_admin(request.user):
+        organization = get_user_organization(request.user)
+        if not has_role_permission(request.user, "invitations.manage", organization):
             return Response(
-                {"detail": "Only organization admins can view invitations."},
+                {"detail": "You do not have permission to view invitations."},
                 status=403,
             )
-        organization = get_user_organization(request.user)
         invitations = OrganizationInvitation.objects.filter(
             organization=organization,
         ).select_related("invited_by", "accepted_user")

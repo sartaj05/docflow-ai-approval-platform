@@ -4,12 +4,13 @@ from rest_framework.views import APIView
 from django.utils import timezone
 
 from apps.accounts.models import IdentityProvider, SCIMToken, UserRole
+from apps.accounts.services.role_permissions import has_role_permission
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
 from apps.organizations.models import Organization
 
 
 def is_org_admin(user):
-    return user.is_superuser or getattr(getattr(user, "profile", None), "role", None) == UserRole.ORG_ADMIN
+    return has_role_permission(user, "organizations.manage")
 
 
 class IdentityProviderConfigView(APIView):
