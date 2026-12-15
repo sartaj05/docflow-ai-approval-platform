@@ -101,6 +101,8 @@ python -m pip check
 
 The same checks run in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). They require the Python dependencies and PostgreSQL/Redis settings used by the test environment.
 
+The deployment-readiness workflow in [`.github/workflows/deployment-readiness.yml`](.github/workflows/deployment-readiness.yml) additionally validates the Compose file, builds the web and AI images, starts the complete stack, and verifies the public liveness/readiness endpoints. It uses an isolated CI environment and does not contain production credentials.
+
 ## Documentation
 
 - [Project audit](PROJECT_AUDIT.md)
