@@ -5,10 +5,21 @@ from django.core.mail import send_mail
 from django.utils import timezone
 
 from apps.notifications.models import (
+    EmailSuppression,
     NotificationDeliveryChannel,
     NotificationDeliveryLog,
     NotificationDeliveryStatus,
 )
+
+
+def is_email_suppressed(email):
+    return bool(
+        email
+        and EmailSuppression.objects.filter(
+            email__iexact=email.strip(),
+            released_at__isnull=True,
+        ).exists()
+    )
 
 
 def create_delivery_log(
@@ -90,6 +101,32 @@ def mark_delivery_failed(delivery_log, exc):
     return delivery_log
 
 
+def mark_delivery_bounced(delivery_log, *, reason, complaint=False, provider_message_id=""):
+    delivery_log.status = (
+        NotificationDeliveryStatus.COMPLAINT
+        if complaint
+        else NotificationDeliveryStatus.BOUNCED
+    )
+    delivery_log.bounced_at = timezone.now()
+    delivery_log.last_attempt_at = timezone.now()
+    delivery_log.bounce_reason = str(reason or "Email provider reported a delivery failure.")
+    delivery_log.error_message = delivery_log.bounce_reason
+    if provider_message_id:
+        delivery_log.provider_message_id = provider_message_id
+    delivery_log.save(
+        update_fields=[
+            "status",
+            "bounced_at",
+            "last_attempt_at",
+            "bounce_reason",
+            "error_message",
+            "provider_message_id",
+            "updated_at",
+        ]
+    )
+    return delivery_log
+
+
 def mark_delivery_retrying(delivery_log, celery_task_id=""):
     delivery_log.status = NotificationDeliveryStatus.RETRYING
     delivery_log.retry_count += 1
@@ -132,6 +169,13 @@ def send_email_with_delivery_log(delivery_log):
         mark_delivery_skipped(
             delivery_log,
             reason="Recipient email is missing.",
+        )
+        return delivery_log
+
+    if is_email_suppressed(delivery_log.recipient_email):
+        mark_delivery_skipped(
+            delivery_log,
+            reason="Recipient email is suppressed after a provider bounce or complaint.",
         )
         return delivery_log
 

@@ -1,7 +1,19 @@
 from django.contrib import admin
 
 from apps.notifications.models import Notification
-from apps.notifications.models import Notification, NotificationPreference
+from apps.notifications.models import (
+    EmailSuppression,
+    Notification,
+    NotificationPreference,
+)
+
+
+@admin.register(EmailSuppression)
+class EmailSuppressionAdmin(admin.ModelAdmin):
+    list_display = ["email", "reason", "suppressed_at", "released_at", "is_active"]
+    list_filter = ["reason", "released_at", "suppressed_at"]
+    search_fields = ["email"]
+    readonly_fields = ["suppressed_at"]
 
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):

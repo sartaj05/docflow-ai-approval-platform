@@ -1,4 +1,6 @@
 from celery import shared_task
+from django.db import models
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.approvals.models import ApprovalStep, ApprovalStepStatus, DocumentRequest
@@ -117,7 +119,7 @@ from celery import shared_task
 from apps.notifications.models import NotificationDigestLog
 from apps.notifications.services.digest_service import send_digest_to_all_users
 from apps.notifications.services.delivery_service import retry_delivery
-from apps.notifications.models import NotificationDeliveryLog
+from apps.notifications.models import NotificationDeliveryLog, NotificationDeliveryStatus
 
 @shared_task
 def send_daily_notification_digest_task():
@@ -164,3 +166,23 @@ def retry_notification_delivery_task(delivery_log_id):
         "status": result.status,
         "retry_count": result.retry_count,
     }
+
+
+@shared_task
+def retry_failed_notification_deliveries_task(limit=100):
+    from datetime import timedelta
+
+    cutoff = timezone.now() - timedelta(minutes=5)
+    deliveries = NotificationDeliveryLog.objects.filter(
+        channel="EMAIL",
+        status=NotificationDeliveryStatus.FAILED,
+        retry_count__lt=models.F("max_retries"),
+    ).filter(
+        models.Q(last_attempt_at__isnull=True) | models.Q(last_attempt_at__lte=cutoff)
+    ).order_by("last_attempt_at", "created_at")[:limit]
+
+    results = []
+    for delivery in deliveries:
+        result = retry_delivery(delivery)
+        results.append({"id": result.pk, "status": result.status})
+    return {"processed": len(results), "results": results}

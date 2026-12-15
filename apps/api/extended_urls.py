@@ -6,6 +6,7 @@ from apps.api.ai_reprocess_view import AttachmentAIReprocessAPIView
 from apps.api.manual_correction_view import AttachmentManualCorrectionAPIView
 from apps.api.notification_deliveries_view import NotificationDeliveryHistoryAPIView
 from apps.api.notification_retry_view import NotificationDeliveryRetryAPIView
+from apps.api.email_event_view import EmailEventWebhookAPIView
 from apps.api.public_share_archive_view import PublicShareArchiveAPIView
 from apps.api.public_share_summary_view import PublicShareSummaryAPIView
 from apps.api.reminder_history_view import ApprovalReminderHistoryAPIView
@@ -47,6 +48,7 @@ urlpatterns = [
     path("requests/<int:pk>/approval-actions/", RequestApprovalActionsAPIView.as_view(), name="api-request-approval-actions"),
     path("notifications/deliveries/", NotificationDeliveryHistoryAPIView.as_view(), name="api-notification-deliveries"),
     path("notifications/deliveries/<int:delivery_pk>/retry/", NotificationDeliveryRetryAPIView.as_view(), name="api-notification-delivery-retry"),
+    path("webhooks/email-events/", EmailEventWebhookAPIView.as_view(), name="api-email-event-webhook"),
     path("reminders/", ApprovalReminderHistoryAPIView.as_view(), name="api-reminder-history"),
     path("approval-steps/<int:step_pk>/reminders/", ApprovalReminderSendAPIView.as_view(), name="api-send-approval-reminder"),
 ]

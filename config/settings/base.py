@@ -400,6 +400,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=9, minute=0),
     },
 
+    "retry-failed-notification-deliveries": {
+        "task": "apps.notifications.tasks.retry_failed_notification_deliveries_task",
+        "schedule": crontab(minute="*/5"),
+    },
+
     "send-daily-notification-digest": {
         "task": "apps.notifications.tasks.send_daily_notification_digest_task",
         "schedule": crontab(hour=8, minute=30),
@@ -519,6 +524,8 @@ DEFAULT_FROM_EMAIL = config(
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 EMAIL_TIMEOUT = config("EMAIL_TIMEOUT", default=15, cast=int)
+
+EMAIL_BOUNCE_WEBHOOK_SECRET = config("EMAIL_BOUNCE_WEBHOOK_SECRET", default="")
 
 
 # ==============================

@@ -247,6 +247,8 @@ class NotificationDeliveryStatus(models.TextChoices):
     FAILED = "FAILED", "Failed"
     RETRYING = "RETRYING", "Retrying"
     SKIPPED = "SKIPPED", "Skipped"
+    BOUNCED = "BOUNCED", "Bounced"
+    COMPLAINT = "COMPLAINT", "Complaint"
 
 
 class NotificationDeliveryChannel(models.TextChoices):
@@ -329,6 +331,12 @@ class NotificationDeliveryLog(models.Model):
         default="SMTP",
     )
 
+    provider_message_id = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+    )
+
     celery_task_id = models.CharField(
         max_length=255,
         blank=True,
@@ -350,6 +358,10 @@ class NotificationDeliveryLog(models.Model):
     sent_at = models.DateTimeField(blank=True, null=True)
 
     failed_at = models.DateTimeField(blank=True, null=True)
+
+    bounced_at = models.DateTimeField(blank=True, null=True)
+
+    bounce_reason = models.TextField(blank=True, default="")
 
     skipped_at = models.DateTimeField(blank=True, null=True)
 
@@ -381,3 +393,27 @@ class NotificationDeliveryLog(models.Model):
             and self.status == NotificationDeliveryStatus.FAILED
             and self.retry_count < self.max_retries
         )
+
+
+class EmailSuppression(models.Model):
+    class Reason(models.TextChoices):
+        BOUNCE = "BOUNCE", "Bounce"
+        COMPLAINT = "COMPLAINT", "Complaint"
+        MANUAL = "MANUAL", "Manual suppression"
+
+    email = models.EmailField(unique=True)
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    details = models.JSONField(default=dict, blank=True)
+    suppressed_at = models.DateTimeField(auto_now_add=True)
+    released_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["-suppressed_at"]
+        indexes = [
+            models.Index(fields=["reason", "released_at"]),
+            models.Index(fields=["suppressed_at"]),
+        ]
+
+    @property
+    def is_active(self):
+        return self.released_at is None
