@@ -45,6 +45,26 @@ class NotificationsRepository {
     return NotificationUpdates.fromJson(response);
   }
 
+  Future<NotificationDeliveryPage> fetchDeliveryHistory({
+    String? status,
+    int page = 1,
+  }) async {
+    final response = await apiClient.fetchNotificationDeliveries(
+      token: token,
+      status: status,
+      page: page,
+    );
+    return NotificationDeliveryPage.fromJson(response);
+  }
+
+  Future<NotificationDelivery> retryDelivery(int deliveryId) async {
+    final response = await apiClient.retryNotificationDelivery(
+      token: token,
+      deliveryId: deliveryId,
+    );
+    return NotificationDelivery.fromJson(response);
+  }
+
   Future<AppNotification> markRead(int notificationId) async {
     final response = await apiClient.markNotificationRead(
       token: token,

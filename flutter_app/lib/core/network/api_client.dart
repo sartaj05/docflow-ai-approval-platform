@@ -540,6 +540,32 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchNotificationDeliveries({
+    required String token,
+    String? status,
+    int page = 1,
+  }) async {
+    final queryParameters = <String, String>{'page': '$page'};
+    _addQueryParameter(queryParameters, 'status', status);
+    final response = await _client.get(
+      _endpoint('notifications/deliveries/', queryParameters: queryParameters),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> retryNotificationDelivery({
+    required String token,
+    required int deliveryId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('notifications/deliveries/$deliveryId/retry/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> markNotificationRead({
     required String token,
     required int notificationId,

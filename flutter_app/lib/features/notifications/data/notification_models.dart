@@ -136,6 +136,81 @@ class NotificationUpdates {
   }
 }
 
+class NotificationDelivery {
+  const NotificationDelivery({
+    required this.id,
+    required this.channel,
+    required this.status,
+    required this.notificationType,
+    required this.subject,
+    required this.recipientEmail,
+    required this.retryCount,
+    required this.maxRetries,
+    required this.error,
+    required this.createdAt,
+    required this.lastAttemptAt,
+    required this.sentAt,
+  });
+
+  final int id;
+  final String channel;
+  final String status;
+  final String notificationType;
+  final String subject;
+  final String recipientEmail;
+  final int retryCount;
+  final int maxRetries;
+  final String error;
+  final DateTime? createdAt;
+  final DateTime? lastAttemptAt;
+  final DateTime? sentAt;
+
+  bool get canRetry => status.toUpperCase() == 'FAILED' && retryCount < maxRetries;
+
+  factory NotificationDelivery.fromJson(Map<String, dynamic> json) {
+    return NotificationDelivery(
+      id: _asInt(json['id']),
+      channel: _asString(json['channel']),
+      status: _asString(json['status']),
+      notificationType: _asString(json['notification_type']),
+      subject: _asString(json['subject']),
+      recipientEmail: _asString(json['recipient_email']),
+      retryCount: _asInt(json['retry_count']),
+      maxRetries: _asInt(json['max_retries']),
+      error: _asString(json['error']),
+      createdAt: _asDateTime(json['created_at']),
+      lastAttemptAt: _asDateTime(json['last_attempt_at']),
+      sentAt: _asDateTime(json['sent_at']),
+    );
+  }
+}
+
+class NotificationDeliveryPage {
+  const NotificationDeliveryPage({
+    required this.count,
+    required this.next,
+    required this.results,
+  });
+
+  final int count;
+  final String? next;
+  final List<NotificationDelivery> results;
+
+  factory NotificationDeliveryPage.fromJson(Map<String, dynamic> json) {
+    final rawResults = json['results'];
+    return NotificationDeliveryPage(
+      count: _asInt(json['count']),
+      next: _asNullableString(json['next']),
+      results: rawResults is List
+          ? rawResults
+                .whereType<Map<String, dynamic>>()
+                .map(NotificationDelivery.fromJson)
+                .toList(growable: false)
+          : const <NotificationDelivery>[],
+    );
+  }
+}
+
 class NotificationPreferences {
   const NotificationPreferences({required this.values});
 

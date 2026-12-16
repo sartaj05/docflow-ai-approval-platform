@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/navigation/deep_link_router.dart';
 import '../../../core/notifications/push_notification_service.dart';
+import '../../requests/data/requests_repository.dart';
+import '../../requests/presentation/requests_page.dart';
 import '../data/notification_models.dart';
 import '../data/notifications_repository.dart';
+import 'delivery_history_dialog.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key, required this.repository});
@@ -73,6 +77,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
       ),
     );
+    final targetUrl = push.data['target_url'] ?? push.data['targetUrl'];
+    if (targetUrl is String && targetUrl.isNotEmpty) {
+      _openDeepLink(Uri.tryParse(targetUrl));
+    }
   }
 
   @override
@@ -122,6 +130,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             ? null
                             : _markAllRead,
                         onOpenPreferences: _openPreferences,
+                        onOpenDeliveryHistory: _openDeliveryHistory,
                       ),
                       const SizedBox(height: 20),
                       _NotificationFilters(
@@ -142,6 +151,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             onMarkRead: notification.isRead
                                 ? null
                                 : () => _markRead(notification),
+                            onOpen: () => _openNotification(notification),
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -313,6 +323,44 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+  Future<void> _openDeliveryHistory() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => DeliveryHistoryDialog(repository: widget.repository),
+    );
+  }
+
+  Future<void> _openNotification(AppNotification notification) async {
+    if (!notification.isRead) await _markRead(notification);
+    if (!mounted || notification.targetUrl.isEmpty) return;
+    await _openDeepLink(Uri.tryParse(notification.targetUrl));
+  }
+
+  Future<void> _openDeepLink(Uri? uri) async {
+    if (uri == null || !mounted) return;
+    final target = DeepLinkTarget.parse(uri);
+    if (target == null) return;
+    final requestsRepository = RequestsRepository(
+      apiClient: widget.repository.apiClient,
+      token: widget.repository.token,
+    );
+    try {
+      final request = await requestsRepository.fetchRequest(target.requestId);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => RequestDetailPage(
+            repository: requestsRepository,
+            requestId: request.id,
+            requestNumber: request.requestNumber,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showError(error);
+    }
+  }
+
   void _showError(Object error) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -328,11 +376,13 @@ class _NotificationsHeader extends StatelessWidget {
     required this.unreadCount,
     required this.onMarkAllRead,
     required this.onOpenPreferences,
+    required this.onOpenDeliveryHistory,
   });
 
   final int unreadCount;
   final VoidCallback? onMarkAllRead;
   final VoidCallback onOpenPreferences;
+  final VoidCallback onOpenDeliveryHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -347,6 +397,11 @@ class _NotificationsHeader extends StatelessWidget {
               onPressed: onOpenPreferences,
               icon: const Icon(Icons.tune),
               label: const Text('Preferences'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onOpenDeliveryHistory,
+              icon: const Icon(Icons.outbox_outlined),
+              label: const Text('Delivery history'),
             ),
             FilledButton.tonalIcon(
               onPressed: onMarkAllRead,
@@ -479,18 +534,22 @@ class _NotificationCard extends StatelessWidget {
     required this.notification,
     required this.reading,
     required this.onMarkRead,
+    required this.onOpen,
   });
 
   final AppNotification notification;
   final bool reading;
   final VoidCallback? onMarkRead;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Card(
       color: notification.isRead ? null : colors.primaryContainer.withAlpha(90),
-      child: Padding(
+      child: InkWell(
+        onTap: notification.targetUrl.isEmpty ? null : onOpen,
+        child: Padding(
         padding: const EdgeInsets.all(18),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -568,6 +627,7 @@ class _NotificationCard extends StatelessWidget {
               ],
             );
           },
+        ),
         ),
       ),
     );
