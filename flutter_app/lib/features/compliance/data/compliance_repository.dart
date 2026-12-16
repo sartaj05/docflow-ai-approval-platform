@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import 'package:http/http.dart' as http;
 import 'compliance_models.dart';
 
 class ComplianceRepository {
@@ -17,6 +18,7 @@ class ComplianceRepository {
       apiClient.fetchComplianceSummary(token),
       apiClient.fetchLegalHolds(token),
       apiClient.fetchDsarExports(token),
+      apiClient.fetchRetentionPolicy(token),
     ];
     if (canManage) {
       requests.add(apiClient.fetchEvidencePacks(token));
@@ -31,13 +33,16 @@ class ComplianceRepository {
       dsarExports: (responses[2] as List<Map<String, dynamic>>)
           .map(DataSubjectExport.fromJson)
           .toList(growable: false),
+      retentionPolicy: RetentionPolicy.fromJson(
+        responses[3] as Map<String, dynamic>,
+      ),
       evidencePacks: canManage
-          ? (responses[3] as List<Map<String, dynamic>>)
+          ? (responses[4] as List<Map<String, dynamic>>)
                 .map(ComplianceEvidencePack.fromJson)
                 .toList(growable: false)
           : const <ComplianceEvidencePack>[],
       attestationSchedules: canManage
-          ? (responses[4] as List<Map<String, dynamic>>)
+          ? (responses[5] as List<Map<String, dynamic>>)
                 .map(ComplianceAttestationSchedule.fromJson)
                 .toList(growable: false)
           : const <ComplianceAttestationSchedule>[],
@@ -88,6 +93,26 @@ class ComplianceRepository {
       periodEnd: periodEnd,
     );
     return ComplianceEvidencePack.fromJson(response);
+  }
+
+  Future<RetentionPolicy> updateRetentionPolicy({
+    required int retentionDays,
+    required int quarantineRetentionDays,
+    required bool isActive,
+  }) async {
+    final response = await apiClient.updateRetentionPolicy(
+      token: token,
+      payload: {
+        'retention_days': retentionDays,
+        'quarantine_retention_days': quarantineRetentionDays,
+        'is_active': isActive,
+      },
+    );
+    return RetentionPolicy.fromJson(response);
+  }
+
+  Future<http.Response> downloadComplianceExport() {
+    return apiClient.downloadAuditCsv(token);
   }
 
   Future<ComplianceAttestationSchedule> createAttestationSchedule({

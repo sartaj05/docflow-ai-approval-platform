@@ -831,6 +831,26 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchRetentionPolicy(String token) async {
+    final response = await _client.get(
+      _endpoint('compliance/retention/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateRetentionPolicy({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('compliance/retention/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchAIPromptTemplates(
     String token,
   ) async {

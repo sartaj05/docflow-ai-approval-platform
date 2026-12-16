@@ -56,7 +56,7 @@ from apps.api.workflow_builder_views import (
 )
 from apps.api.cloud_storage_views import CloudStorageConnectionView, CloudStorageSyncView
 from apps.api.chat_notification_views import ChatNotificationChannelView, ChatNotificationTestView
-from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView
+from apps.api.compliance_views import ComplianceSummaryView, DataSubjectExportDetailView, DataSubjectExportView, LegalHoldReleaseView, LegalHoldView, RetentionPolicyView
 from apps.api.organization_views import OrganizationMembershipView
 from apps.api.ai_governance_views import AIEvaluationFeedbackView, AIEvaluationRunView, AIModelConfigView, AIModelDriftView, AIPromptTemplateView
 from apps.api.signature_provider_views import SignatureProviderConfigView, SignatureProviderEnvelopeView
@@ -144,6 +144,7 @@ urlpatterns = [
     path("compliance/dsar/", DataSubjectExportView.as_view(), name="dsar-export-list"),
     path("compliance/dsar/<int:pk>/", DataSubjectExportDetailView.as_view(), name="dsar-export-detail"),
     path("compliance/summary/", ComplianceSummaryView.as_view(), name="compliance-summary"),
+    path("compliance/retention/", RetentionPolicyView.as_view(), name="compliance-retention"),
     path("audit-logs/", AuditFeedView.as_view(), name="audit-feed"),
     path("audit-logs/export/", AuditExportView.as_view(), name="audit-export"),
     path("audit-logs/verify/", AuditChainVerificationView.as_view(), name="audit-verify"),

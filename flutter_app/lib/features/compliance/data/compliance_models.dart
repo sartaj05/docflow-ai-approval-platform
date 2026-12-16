@@ -5,6 +5,7 @@ class ComplianceWorkspace {
     required this.dsarExports,
     required this.evidencePacks,
     required this.attestationSchedules,
+    required this.retentionPolicy,
   });
 
   final ComplianceSummary summary;
@@ -12,6 +13,30 @@ class ComplianceWorkspace {
   final List<DataSubjectExport> dsarExports;
   final List<ComplianceEvidencePack> evidencePacks;
   final List<ComplianceAttestationSchedule> attestationSchedules;
+  final RetentionPolicy retentionPolicy;
+}
+
+class RetentionPolicy {
+  const RetentionPolicy({
+    required this.retentionDays,
+    required this.quarantineRetentionDays,
+    required this.isActive,
+    required this.updatedAt,
+  });
+
+  final int retentionDays;
+  final int quarantineRetentionDays;
+  final bool isActive;
+  final DateTime? updatedAt;
+
+  factory RetentionPolicy.fromJson(Map<String, dynamic> json) {
+    return RetentionPolicy(
+      retentionDays: _asInt(json['retention_days']),
+      quarantineRetentionDays: _asInt(json['quarantine_retention_days']),
+      isActive: json['is_active'] == true,
+      updatedAt: _asDateTime(json['updated_at']),
+    );
+  }
 }
 
 class ComplianceSummary {

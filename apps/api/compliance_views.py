@@ -7,6 +7,7 @@ from apps.api.identity_views import is_org_admin
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
 from apps.accounts.models import User
 from apps.organizations.models import DataSubjectExport, LegalHold
+from apps.documents.models import DocumentRetentionPolicy
 from apps.organizations.services.compliance import build_compliance_summary, execute_dsar_export
 from apps.approvals.models import DocumentRequest
 
@@ -115,3 +116,44 @@ class ComplianceSummaryView(APIView):
         if not organization or not profile or profile.role not in {"ORG_ADMIN", "AUDITOR"}:
             return Response({"detail": "Compliance reporting is not allowed."}, status=403)
         return Response(build_compliance_summary(organization))
+
+
+class RetentionPolicyView(APIView):
+    permission_classes = [IsAuthenticated, HasActiveWorkspace]
+
+    def get(self, request):
+        organization = get_user_organization(request.user)
+        profile = getattr(request.user, "profile", None)
+        if not organization or not profile or profile.role not in {"ORG_ADMIN", "AUDITOR"}:
+            return Response({"detail": "Compliance reporting is not allowed."}, status=403)
+        policy, _ = DocumentRetentionPolicy.objects.get_or_create(organization=organization)
+        return Response({
+            "retention_days": policy.retention_days,
+            "quarantine_retention_days": policy.quarantine_retention_days,
+            "is_active": policy.is_active,
+            "updated_at": policy.updated_at,
+        })
+
+    def patch(self, request):
+        organization = get_user_organization(request.user)
+        if not organization or not is_org_admin(request.user):
+            return Response({"detail": "Only organization admins can update retention controls."}, status=403)
+        policy, _ = DocumentRetentionPolicy.objects.get_or_create(organization=organization)
+        for field in ("retention_days", "quarantine_retention_days"):
+            if field in request.data:
+                try:
+                    value = int(request.data[field])
+                except (TypeError, ValueError):
+                    return Response({"detail": f"{field} must be a positive integer."}, status=400)
+                if value < 1:
+                    return Response({"detail": f"{field} must be a positive integer."}, status=400)
+                setattr(policy, field, value)
+        if "is_active" in request.data:
+            policy.is_active = bool(request.data["is_active"])
+        policy.save()
+        return Response({
+            "retention_days": policy.retention_days,
+            "quarantine_retention_days": policy.quarantine_retention_days,
+            "is_active": policy.is_active,
+            "updated_at": policy.updated_at,
+        })

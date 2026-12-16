@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
@@ -69,6 +70,8 @@ class _CompliancePageState extends State<CompliancePage> {
                     onCreateDsarExport: _createDsarExport,
                     onCreateEvidencePack: _createEvidencePack,
                     onCreateAttestationSchedule: _createAttestationSchedule,
+                    onUpdateRetention: _updateRetention,
+                    onExportCompliance: _exportCompliance,
                   );
                 },
               ),
@@ -114,6 +117,47 @@ class _CompliancePageState extends State<CompliancePage> {
       if (!mounted) return;
       setState(() => _busyAction = null);
       _showError(error);
+    }
+  }
+
+  Future<void> _updateRetention() async {
+    final values = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => const _RetentionPolicyDialog(),
+    );
+    if (values == null) return;
+    setState(() => _busyAction = 'retention');
+    try {
+      await widget.repository.updateRetentionPolicy(
+        retentionDays: values['retentionDays']! as int,
+        quarantineRetentionDays: values['quarantineRetentionDays']! as int,
+        isActive: values['isActive']! as bool,
+      );
+      if (!mounted) return;
+      setState(() {
+        _busyAction = null;
+        _workspaceFuture = widget.repository.fetchWorkspace();
+      });
+      _showMessage('Retention controls updated.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busyAction = null);
+      _showError(error);
+    }
+  }
+
+  Future<void> _exportCompliance() async {
+    try {
+      final response = await widget.repository.downloadComplianceExport();
+      final saved = await FilePicker.saveFile(
+        fileName: 'compliance-audit-export.csv',
+        bytes: response.bodyBytes,
+        mimeType: 'text/csv',
+      );
+      if (!mounted || saved == null) return;
+      _showMessage('Compliance export saved.');
+    } catch (error) {
+      if (mounted) _showError(error);
     }
   }
 
@@ -568,6 +612,8 @@ class _WorkspaceContent extends StatelessWidget {
     required this.onCreateDsarExport,
     required this.onCreateEvidencePack,
     required this.onCreateAttestationSchedule,
+    required this.onUpdateRetention,
+    required this.onExportCompliance,
   });
 
   final ComplianceWorkspace workspace;
@@ -579,6 +625,8 @@ class _WorkspaceContent extends StatelessWidget {
   final VoidCallback onCreateDsarExport;
   final VoidCallback onCreateEvidencePack;
   final VoidCallback onCreateAttestationSchedule;
+  final VoidCallback onUpdateRetention;
+  final VoidCallback onExportCompliance;
 
   @override
   Widget build(BuildContext context) {
@@ -590,6 +638,7 @@ class _WorkspaceContent extends StatelessWidget {
           onRefresh: onRefresh,
           onCreateLegalHold: onCreateLegalHold,
           onCreateDsarExport: onCreateDsarExport,
+          onExportCompliance: onExportCompliance,
         ),
         const SizedBox(height: 20),
         _SummaryGrid(summary: workspace.summary),
@@ -626,6 +675,13 @@ class _WorkspaceContent extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         _RequestStatusCard(statuses: workspace.summary.requestsByStatus),
+        const SizedBox(height: 20),
+        _RetentionPolicyCard(
+          policy: workspace.retentionPolicy,
+          canManage: canManage,
+          busy: busyAction == 'retention',
+          onEdit: onUpdateRetention,
+        ),
         const SizedBox(height: 20),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -667,12 +723,14 @@ class _ComplianceHeader extends StatelessWidget {
     required this.onRefresh,
     required this.onCreateLegalHold,
     required this.onCreateDsarExport,
+    required this.onExportCompliance,
   });
 
   final bool canManage;
   final VoidCallback onRefresh;
   final VoidCallback onCreateLegalHold;
   final VoidCallback onCreateDsarExport;
+  final VoidCallback onExportCompliance;
 
   @override
   Widget build(BuildContext context) {
@@ -684,6 +742,11 @@ class _ComplianceHeader extends StatelessWidget {
           onPressed: onRefresh,
           tooltip: 'Refresh compliance data',
           icon: const Icon(Icons.refresh),
+        ),
+        OutlinedButton.icon(
+          onPressed: onExportCompliance,
+          icon: const Icon(Icons.file_download_outlined),
+          label: const Text('Export compliance'),
         ),
         if (canManage)
           OutlinedButton.icon(
@@ -1046,6 +1109,115 @@ class _DsarTile extends StatelessWidget {
         '${_humanize(item.status)}${item.errorMessage.isEmpty ? '' : ' · ${item.errorMessage}'}',
       ),
       trailing: Text('#${item.id}'),
+    );
+  }
+}
+
+class _RetentionPolicyCard extends StatelessWidget {
+  const _RetentionPolicyCard({
+    required this.policy,
+    required this.canManage,
+    required this.busy,
+    required this.onEdit,
+  });
+
+  final RetentionPolicy policy;
+  final bool canManage;
+  final bool busy;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ComplianceCard(
+      title: 'Retention controls',
+      icon: Icons.timer_outlined,
+      action: canManage
+          ? TextButton.icon(
+              onPressed: busy ? null : onEdit,
+              icon: busy
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.edit_outlined),
+              label: const Text('Edit'),
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Document retention: ${policy.retentionDays} days'),
+          const SizedBox(height: 6),
+          Text('Quarantine retention: ${policy.quarantineRetentionDays} days'),
+          const SizedBox(height: 6),
+          Text(policy.isActive ? 'Automatic retention purge is active.' : 'Automatic retention purge is paused.'),
+        ],
+      ),
+    );
+  }
+}
+
+class _RetentionPolicyDialog extends StatefulWidget {
+  const _RetentionPolicyDialog();
+
+  @override
+  State<_RetentionPolicyDialog> createState() => _RetentionPolicyDialogState();
+}
+
+class _RetentionPolicyDialogState extends State<_RetentionPolicyDialog> {
+  final _retentionController = TextEditingController(text: '365');
+  final _quarantineController = TextEditingController(text: '30');
+  bool _active = true;
+
+  @override
+  void dispose() {
+    _retentionController.dispose();
+    _quarantineController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Retention controls'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _retentionController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Document retention days'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _quarantineController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Quarantine retention days'),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Automatic purge active'),
+            value: _active,
+            onChanged: (value) => setState(() => _active = value),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () {
+            final retentionDays = int.tryParse(_retentionController.text.trim());
+            final quarantineDays = int.tryParse(_quarantineController.text.trim());
+            if (retentionDays == null || quarantineDays == null || retentionDays < 1 || quarantineDays < 1) return;
+            Navigator.pop(context, {
+              'retentionDays': retentionDays,
+              'quarantineRetentionDays': quarantineDays,
+              'isActive': _active,
+            });
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
