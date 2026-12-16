@@ -9,6 +9,7 @@ import '../../collaboration/presentation/collaboration_card.dart';
 import '../data/request_models.dart';
 import '../data/requests_repository.dart';
 import 'request_form_page.dart';
+import 'share_links_dialog.dart';
 import 'watch_card.dart';
 
 class RequestsPage extends StatefulWidget {
@@ -423,6 +424,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               action: () => widget.repository.cancelRequest(request.id),
             ),
             onOpenDocuments: () => _openDocuments(request, canManage),
+            onOpenShareLinks: () => _openShareLinks(request),
             onDownloadCertificate: () => _downloadCertificate(request),
             certificateDownloading: _certificateDownloading,
             watchRepository: widget.repository,
@@ -473,6 +475,16 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       setState(() => _certificateDownloading = false);
       setState(() => _actionError = _errorMessage(error));
     }
+  }
+
+  Future<void> _openShareLinks(ApprovalRequestDetail request) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ShareLinksDialog(
+        repository: widget.repository,
+        requestId: request.id,
+      ),
+    );
   }
 
   Future<void> _editRequest(ApprovalRequestDetail request) async {
@@ -545,6 +557,7 @@ class _RequestDetailContent extends StatelessWidget {
     required this.onSubmit,
     required this.onCancel,
     required this.onOpenDocuments,
+    required this.onOpenShareLinks,
     required this.onDownloadCertificate,
     required this.certificateDownloading,
     required this.watchRepository,
@@ -560,6 +573,7 @@ class _RequestDetailContent extends StatelessWidget {
   final VoidCallback onSubmit;
   final VoidCallback onCancel;
   final VoidCallback onOpenDocuments;
+  final VoidCallback onOpenShareLinks;
   final VoidCallback onDownloadCertificate;
   final bool certificateDownloading;
   final RequestsRepository watchRepository;
@@ -592,6 +606,8 @@ class _RequestDetailContent extends StatelessWidget {
                 const SizedBox(height: 16),
                 _DocumentsAccessCard(onOpen: onOpenDocuments),
                 if (request.status == 'APPROVED') ...[
+                  const SizedBox(height: 16),
+                  _ShareLinksAccessCard(onOpen: onOpenShareLinks),
                   const SizedBox(height: 16),
                   _CertificateCard(
                     repository: watchRepository,
@@ -736,6 +752,68 @@ class _DocumentsAccessCard extends StatelessWidget {
               onPressed: onOpen,
               icon: const Icon(Icons.arrow_forward),
               label: const Text('Open'),
+            );
+            if (constraints.maxWidth < 560) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  details,
+                  const SizedBox(height: 14),
+                  Align(alignment: Alignment.centerRight, child: button),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: details),
+                const SizedBox(width: 12),
+                button,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareLinksAccessCard extends StatelessWidget {
+  const _ShareLinksAccessCard({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final details = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                  foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                  child: const Icon(Icons.public_outlined),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Public sharing', style: TextStyle(fontWeight: FontWeight.w800)),
+                      SizedBox(height: 4),
+                      Text('Create expiring summary links and optional archive downloads.'),
+                    ],
+                  ),
+                ),
+              ],
+            );
+            final button = OutlinedButton.icon(
+              onPressed: onOpen,
+              icon: const Icon(Icons.link_outlined),
+              label: const Text('Manage links'),
             );
             if (constraints.maxWidth < 560) {
               return Column(

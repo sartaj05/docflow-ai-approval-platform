@@ -72,6 +72,43 @@ class RequestsRepository {
     return ApprovalRequestDetail.fromJson(response);
   }
 
+  Future<List<RequestShareLink>> fetchShareLinks(int requestId) async {
+    final response = await apiClient.fetchRequestShareLinks(
+      token: token,
+      requestId: requestId,
+    );
+    return response.map(RequestShareLink.fromJson).toList(growable: false);
+  }
+
+  Future<RequestShareLink> createShareLink({
+    required int requestId,
+    String title = '',
+    int expiresInDays = 7,
+    bool allowSummaryView = true,
+    bool allowArchiveDownload = false,
+  }) async {
+    final response = await apiClient.createRequestShareLink(
+      token: token,
+      requestId: requestId,
+      title: title,
+      expiresInDays: expiresInDays,
+      allowSummaryView: allowSummaryView,
+      allowArchiveDownload: allowArchiveDownload,
+    );
+    return RequestShareLink.fromJson(response);
+  }
+
+  Future<void> revokeShareLink({
+    required int requestId,
+    required int linkId,
+  }) {
+    return apiClient.revokeRequestShareLink(
+      token: token,
+      requestId: requestId,
+      linkId: linkId,
+    );
+  }
+
   Future<RequestFormOptions> fetchFormOptions() async {
     final results = await Future.wait([
       apiClient.fetchWorkflows(token),

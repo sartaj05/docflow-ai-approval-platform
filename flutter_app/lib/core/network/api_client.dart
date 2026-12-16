@@ -118,6 +118,51 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchRequestShareLinks({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/share-links/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createRequestShareLink({
+    required String token,
+    required int requestId,
+    String title = '',
+    int expiresInDays = 7,
+    bool allowSummaryView = true,
+    bool allowArchiveDownload = false,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/share-links/create/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({
+        'title': title,
+        'expires_in_days': expiresInDays,
+        'allow_summary_view': allowSummaryView,
+        'allow_archive_download': allowArchiveDownload,
+      }),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> revokeRequestShareLink({
+    required String token,
+    required int requestId,
+    required int linkId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/share-links/$linkId/revoke/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    _decodeMap(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchWorkflows(String token) async {
     final response = await _client.get(
       _endpoint('workflows/'),

@@ -353,6 +353,56 @@ class RequestFormOptions {
   final List<DepartmentOption> departments;
 }
 
+class RequestShareLink {
+  const RequestShareLink({
+    required this.id,
+    required this.title,
+    required this.summaryUrl,
+    required this.archiveUrl,
+    required this.allowSummaryView,
+    required this.allowArchiveDownload,
+    required this.expiresAt,
+    required this.isActive,
+    required this.isExpired,
+    required this.isValid,
+    required this.accessCount,
+    required this.lastAccessedAt,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String title;
+  final String summaryUrl;
+  final String? archiveUrl;
+  final bool allowSummaryView;
+  final bool allowArchiveDownload;
+  final DateTime? expiresAt;
+  final bool isActive;
+  final bool isExpired;
+  final bool isValid;
+  final int accessCount;
+  final DateTime? lastAccessedAt;
+  final DateTime? createdAt;
+
+  factory RequestShareLink.fromJson(Map<String, dynamic> json) {
+    return RequestShareLink(
+      id: _asInt(json['id']),
+      title: _asString(json['title']),
+      summaryUrl: _asString(json['summary_url']),
+      archiveUrl: _asNullableString(json['archive_url']),
+      allowSummaryView: json['allow_summary_view'] == true,
+      allowArchiveDownload: json['allow_archive_download'] == true,
+      expiresAt: _asDateTime(json['expires_at']),
+      isActive: json['is_active'] == true,
+      isExpired: json['is_expired'] == true,
+      isValid: json['is_valid'] == true,
+      accessCount: _asInt(json['access_count']),
+      lastAccessedAt: _asDateTime(json['last_accessed_at']),
+      createdAt: _asDateTime(json['created_at']),
+    );
+  }
+}
+
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
 
 int? _asNullableInt(Object? value) {
