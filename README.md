@@ -52,6 +52,8 @@ docker compose up --build
 
 The web container waits for PostgreSQL, runs migrations, collects static files, and starts Gunicorn automatically. Open `http://localhost/` after the services become healthy.
 
+The Compose AI service is also exposed on `http://127.0.0.1:8001` for local smoke checks. Verify it with `Invoke-WebRequest http://127.0.0.1:8001/health/`; the response must contain `"status":"ok"`. The application readiness and deep-health checks validate this payload, so a different process on port 8001 is reported as unhealthy.
+
 For a local-only Django run, create a virtual environment, install `requirements.txt`, copy `.env.example` to `.env`, and use the development settings:
 
 ```powershell
@@ -64,6 +66,8 @@ python manage.py runserver
 ```
 
 Run PostgreSQL, Redis, and the AI service separately when using this local mode. Set the database values in `.env` to match your machine. The local PostgreSQL instance used during development here listens on port `5433`; Docker PostgreSQL uses its internal default port `5432`.
+
+Start the AI service from the repository root with `python -m uvicorn main:app --app-dir ai_service --host 0.0.0.0 --port 8001`. Local Redis must be Redis 7 or newer; the old Windows Redis 3.x build is not supported.
 
 Example local database values:
 

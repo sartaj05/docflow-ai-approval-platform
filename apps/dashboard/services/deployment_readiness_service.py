@@ -12,6 +12,10 @@ from django.utils import timezone
 
 from .system_health_service import (
     MIN_SUPPORTED_REDIS_VERSION,
+    STATUS_DOWN,
+    STATUS_HEALTHY,
+    STATUS_WARNING,
+    check_ai_service,
     get_redis_server_version,
     redis_version_text,
 )
@@ -298,6 +302,29 @@ def check_database_connection():
             message=str(exc),
             recommendation="Fix database credentials, host, port, and migrations.",
         )
+
+
+def check_ai_service_connection():
+    result = check_ai_service()
+    status_map = {
+        STATUS_HEALTHY: CHECK_PASS,
+        STATUS_WARNING: CHECK_WARNING,
+        STATUS_DOWN: CHECK_FAIL,
+    }
+    status = status_map.get(result.status, CHECK_FAIL)
+
+    return make_check(
+        key="ai_service",
+        title="AI Service",
+        status=status,
+        message=result.message,
+        recommendation=(
+            "Start the AI service on port 8001 and verify AI_SERVICE_URL."
+            if status != CHECK_PASS
+            else ""
+        ),
+        details=result.details,
+    )
 
 
 def check_redis_connection():
@@ -820,6 +847,7 @@ def get_launch_checklist():
             "group": "Services",
             "items": [
                 "Database is reachable.",
+                "AI service is reachable.",
                 "Redis is running.",
                 "Celery worker is running.",
                 "Celery Beat is running.",
@@ -857,6 +885,7 @@ def get_deployment_readiness_summary():
         check_cookie_security(),
         check_ssl_redirect(),
         check_database_connection(),
+        check_ai_service_connection(),
         check_redis_connection(),
         check_celery_worker(),
         check_celery_beat_schedule(),

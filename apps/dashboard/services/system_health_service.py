@@ -1,7 +1,9 @@
+import json
 import shutil
 import socket
 import time
 from dataclasses import dataclass
+from urllib import request as urllib_request
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -74,6 +76,66 @@ def check_database():
             status=STATUS_DOWN,
             message=str(exc),
             details={},
+            start_time=start_time,
+        )
+
+
+def check_ai_service():
+    """Verify that the configured endpoint is the DocFlow AI service."""
+    start_time = time.perf_counter()
+    service_url = getattr(settings, "AI_SERVICE_URL", "").rstrip("/")
+
+    if not service_url:
+        return build_result(
+            name="AI Service",
+            status=STATUS_DOWN,
+            message="AI service URL is not configured.",
+            details={},
+            start_time=start_time,
+        )
+
+    health_url = f"{service_url}/health/"
+
+    try:
+        with urllib_request.urlopen(health_url, timeout=3) as response:
+            status_code = response.getcode()
+            payload = json.loads(response.read().decode("utf-8"))
+
+        if status_code != 200 or payload.get("status") != "ok":
+            return build_result(
+                name="AI Service",
+                status=STATUS_DOWN,
+                message="Configured endpoint is not reporting a healthy DocFlow AI service.",
+                details={
+                    "url": mask_url(service_url),
+                    "health_url": mask_url(health_url),
+                    "http_status": status_code,
+                    "payload_status": payload.get("status"),
+                },
+                start_time=start_time,
+            )
+
+        return build_result(
+            name="AI Service",
+            status=STATUS_HEALTHY,
+            message="AI service is reachable and healthy.",
+            details={
+                "url": mask_url(service_url),
+                "health_url": mask_url(health_url),
+                "http_status": status_code,
+            },
+            start_time=start_time,
+        )
+
+    except Exception as exc:
+        return build_result(
+            name="AI Service",
+            status=STATUS_DOWN,
+            message=str(exc),
+            details={
+                "url": mask_url(service_url),
+                "health_url": mask_url(health_url),
+            },
             start_time=start_time,
         )
 
@@ -483,6 +545,7 @@ def get_recent_notification_failures(limit=8):
 def get_system_health_summary():
     checks = [
         check_database(),
+        check_ai_service(),
         check_redis(),
         check_celery_worker(),
         check_celery_beat(),
