@@ -54,4 +54,58 @@ class ReportsRepository {
       mimeType: 'text/csv',
     );
   }
+
+  Future<List<ScheduledReport>> fetchScheduledReports() async {
+    final response = await apiClient.fetchScheduledReports(token);
+    return response.map(ScheduledReport.fromJson).toList(growable: false);
+  }
+
+  Future<ScheduledReport> createScheduledReport({
+    required String name,
+    required String reportType,
+    required String frequency,
+    required List<String> recipientEmails,
+    Map<String, dynamic> filters = const {},
+  }) async {
+    final response = await apiClient.createScheduledReport(
+      token: token,
+      payload: {
+        'name': name.trim(),
+        'report_type': reportType,
+        'frequency': frequency,
+        'recipient_emails': recipientEmails,
+        'filters': filters,
+      },
+    );
+    return ScheduledReport.fromJson(response);
+  }
+
+  Future<ScheduledReport> updateScheduledReport({
+    required int scheduleId,
+    String? name,
+    String? reportType,
+    String? frequency,
+    List<String>? recipientEmails,
+    Map<String, dynamic>? filters,
+    bool? isActive,
+  }) async {
+    final payload = <String, dynamic>{
+      if (name != null) 'name': name.trim(),
+      if (reportType != null) 'report_type': reportType,
+      if (frequency != null) 'frequency': frequency,
+      if (recipientEmails != null) 'recipient_emails': recipientEmails,
+      if (filters != null) 'filters': filters,
+      if (isActive != null) 'is_active': isActive,
+    };
+    final response = await apiClient.updateScheduledReport(
+      token: token,
+      scheduleId: scheduleId,
+      payload: payload,
+    );
+    return ScheduledReport.fromJson(response);
+  }
+
+  Future<void> deleteScheduledReport(int scheduleId) {
+    return apiClient.deleteScheduledReport(token: token, scheduleId: scheduleId);
+  }
 }

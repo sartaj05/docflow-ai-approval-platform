@@ -39,6 +39,59 @@ class ReportDashboard {
   }
 }
 
+class ScheduledReport {
+  const ScheduledReport({
+    required this.id,
+    required this.name,
+    required this.reportType,
+    required this.frequency,
+    required this.recipientEmails,
+    required this.filters,
+    required this.nextRunAt,
+    required this.lastRunAt,
+    required this.lastStatus,
+    required this.lastError,
+    required this.isActive,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final int id;
+  final String name;
+  final String reportType;
+  final String frequency;
+  final List<String> recipientEmails;
+  final Map<String, dynamic> filters;
+  final DateTime? nextRunAt;
+  final DateTime? lastRunAt;
+  final String lastStatus;
+  final String lastError;
+  final bool isActive;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  factory ScheduledReport.fromJson(Map<String, dynamic> json) {
+    final rawRecipients = json['recipient_emails'];
+    return ScheduledReport(
+      id: _asInt(json['id']),
+      name: _asString(json['name']),
+      reportType: _asString(json['report_type']),
+      frequency: _asString(json['frequency']),
+      recipientEmails: rawRecipients is List
+          ? rawRecipients.whereType<String>().toList(growable: false)
+          : const <String>[],
+      filters: _asMap(json['filters']),
+      nextRunAt: _asDateTime(json['next_run_at']),
+      lastRunAt: _asDateTime(json['last_run_at']),
+      lastStatus: _asString(json['last_status']),
+      lastError: _asString(json['last_error']),
+      isActive: json['is_active'] == true,
+      createdAt: _asDateTime(json['created_at']),
+      updatedAt: _asDateTime(json['updated_at']),
+    );
+  }
+}
+
 class ReportSummary {
   const ReportSummary({
     required this.totalRequests,
@@ -254,6 +307,10 @@ Map<String, dynamic> _asMap(Object? value) {
 }
 
 String _asString(Object? value) => value is String ? value : '';
+
+DateTime? _asDateTime(Object? value) {
+  return value is String ? DateTime.tryParse(value) : null;
+}
 
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
 

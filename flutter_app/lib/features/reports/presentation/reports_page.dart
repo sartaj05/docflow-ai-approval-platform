@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../data/report_models.dart';
 import '../data/reports_repository.dart';
+import 'scheduled_reports_dialog.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key, required this.repository});
@@ -94,6 +95,7 @@ class _ReportsPageState extends State<ReportsPage> {
                         exporting: _exporting,
                         onRefresh: _reload,
                         onExport: _export,
+                        onOpenSchedules: _openSchedules,
                       ),
                       const SizedBox(height: 20),
                       _ReportFilters(
@@ -224,6 +226,13 @@ class _ReportsPageState extends State<ReportsPage> {
       );
     }
   }
+
+  Future<void> _openSchedules() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ScheduledReportsDialog(repository: widget.repository),
+    );
+  }
 }
 
 class _ReportsHeader extends StatelessWidget {
@@ -231,11 +240,13 @@ class _ReportsHeader extends StatelessWidget {
     required this.exporting,
     required this.onRefresh,
     required this.onExport,
+    required this.onOpenSchedules,
   });
 
   final bool exporting;
   final VoidCallback onRefresh;
   final ValueChanged<ReportExport> onExport;
+  final VoidCallback onOpenSchedules;
 
   @override
   Widget build(BuildContext context) {
@@ -247,6 +258,11 @@ class _ReportsHeader extends StatelessWidget {
           onPressed: exporting ? null : onRefresh,
           tooltip: 'Refresh dashboard',
           icon: const Icon(Icons.refresh),
+        ),
+        OutlinedButton.icon(
+          onPressed: onOpenSchedules,
+          icon: const Icon(Icons.schedule_send_outlined),
+          label: const Text('Schedules'),
         ),
         PopupMenuButton<ReportExport>(
           enabled: !exporting,

@@ -647,6 +647,52 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchScheduledReports(String token) async {
+    final response = await _client.get(
+      _endpoint('reports/schedules/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createScheduledReport({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('reports/schedules/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> updateScheduledReport({
+    required String token,
+    required int scheduleId,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.patch(
+      _endpoint('reports/schedules/$scheduleId/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<void> deleteScheduledReport({
+    required String token,
+    required int scheduleId,
+  }) async {
+    final response = await _client.delete(
+      _endpoint('reports/schedules/$scheduleId/'),
+      headers: _tokenHeaders(token),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _exceptionFrom(response);
+    }
+  }
+
   Future<http.Response> downloadReportCsv({
     required String token,
     required String reportPath,
