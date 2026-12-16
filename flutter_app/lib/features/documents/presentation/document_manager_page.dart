@@ -74,6 +74,7 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
                           canUpload: widget.canUpload,
                           uploading: _uploading,
                           onUpload: _pickAndUpload,
+                          onRiskAssessment: () => _showRiskAssessment(),
                         ),
                         const SizedBox(height: 20),
                         if (attachments.isEmpty)
@@ -88,6 +89,8 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
                               onCorrect: () => _correctText(attachment),
                               onReprocess: () => _reprocessAi(attachment),
                               onDlpScan: () => _runDlpScan(attachment),
+                              onMetadata: () => _refreshMetadata(attachment),
+                              onPrivacyScan: () => _runPrivacyScan(attachment),
                               onReview: attachment.aiReviewStatus == 'PENDING'
                                   ? () => _reviewAi(attachment)
                                   : null,
@@ -248,6 +251,53 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
     }
   }
 
+  Future<void> _refreshMetadata(DocumentAttachment attachment) async {
+    try {
+      final metadata = await widget.repository.refreshMetadata(attachment.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _MetadataDialog(
+          filename: attachment.originalFilename,
+          metadata: metadata,
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _runPrivacyScan(DocumentAttachment attachment) async {
+    try {
+      final scan = await widget.repository.runPrivacyScan(attachment.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _PrivacyScanDialog(
+          filename: attachment.originalFilename,
+          scan: scan,
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _showRiskAssessment() async {
+    try {
+      final risk = await widget.repository.recalculateRiskAssessment(
+        widget.requestId,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _RiskAssessmentDialog(risk: risk),
+      );
+    } catch (error) {
+      if (mounted) _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -266,12 +316,14 @@ class _DocumentHeader extends StatelessWidget {
     required this.canUpload,
     required this.uploading,
     required this.onUpload,
+    required this.onRiskAssessment,
   });
 
   final int count;
   final bool canUpload;
   final bool uploading;
   final VoidCallback onUpload;
+  final VoidCallback onRiskAssessment;
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +352,11 @@ class _DocumentHeader extends StatelessWidget {
                     : const Icon(Icons.upload_file_outlined),
                 label: Text(uploading ? 'Uploading...' : 'Upload document'),
               ),
+            OutlinedButton.icon(
+              onPressed: onRiskAssessment,
+              icon: const Icon(Icons.assessment_outlined),
+              label: const Text('Risk assessment'),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -328,6 +385,8 @@ class _AttachmentCard extends StatelessWidget {
     required this.onCorrect,
     required this.onReprocess,
     required this.onDlpScan,
+    required this.onMetadata,
+    required this.onPrivacyScan,
     required this.onReview,
   });
 
@@ -338,6 +397,8 @@ class _AttachmentCard extends StatelessWidget {
   final VoidCallback onCorrect;
   final VoidCallback onReprocess;
   final VoidCallback onDlpScan;
+  final VoidCallback onMetadata;
+  final VoidCallback onPrivacyScan;
   final VoidCallback? onReview;
 
   @override
@@ -416,6 +477,16 @@ class _AttachmentCard extends StatelessWidget {
                   onPressed: onDlpScan,
                   icon: const Icon(Icons.policy_outlined),
                   label: const Text('Run DLP scan'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onMetadata,
+                  icon: const Icon(Icons.refresh_outlined),
+                  label: const Text('Refresh metadata'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onPrivacyScan,
+                  icon: const Icon(Icons.privacy_tip_outlined),
+                  label: const Text('Privacy scan'),
                 ),
                 if (onReview != null)
                   FilledButton.tonalIcon(
@@ -522,6 +593,170 @@ class _DlpScanDialog extends StatelessWidget {
               if (scan.scannedAt != null) ...[
                 const SizedBox(height: 8),
                 Text('Scanned: ${_formatDate(scan.scannedAt!)}'),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+}
+
+class _MetadataDialog extends StatelessWidget {
+  const _MetadataDialog({required this.filename, required this.metadata});
+
+  final String filename;
+  final DocumentMetadata metadata;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Metadata · $filename'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Document type'),
+                subtitle: Text(
+                  metadata.documentType.isEmpty ? 'Unclassified' : metadata.documentType,
+                ),
+                trailing: Text('${(metadata.confidence * 100).round()}%'),
+              ),
+              if (metadata.source.isNotEmpty) Text('Source: ${metadata.source}'),
+              if (metadata.needsReview)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('This metadata needs review.'),
+                ),
+              const SizedBox(height: 12),
+              if (metadata.fields.isEmpty)
+                const Text('No extracted fields were returned.')
+              else
+                for (final entry in metadata.fields.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('${entry.key}: ${entry.value}'),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PrivacyScanDialog extends StatelessWidget {
+  const _PrivacyScanDialog({required this.filename, required this.scan});
+
+  final String filename;
+  final DocumentPrivacyScan scan;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasFindings = scan.findingCount > 0;
+    return AlertDialog(
+      title: Text('Privacy scan · $filename'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Chip(
+                avatar: Icon(
+                  hasFindings ? Icons.warning_amber_outlined : Icons.verified_outlined,
+                ),
+                label: Text(
+                  '${scan.findingCount} finding${scan.findingCount == 1 ? '' : 's'}',
+                ),
+              ),
+              if (scan.piiTypes.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('PII types: ${scan.piiTypes.join(', ')}'),
+              ],
+              const SizedBox(height: 12),
+              if (scan.findings.isEmpty)
+                const Text('No privacy findings were reported.')
+              else
+                for (final finding in scan.findings)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('• $finding'),
+                  ),
+              if (scan.scannedAt != null) ...[
+                const SizedBox(height: 8),
+                Text('Scanned: ${_formatDate(scan.scannedAt!)}'),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+}
+
+class _RiskAssessmentDialog extends StatelessWidget {
+  const _RiskAssessmentDialog({required this.risk});
+
+  final RequestRiskAssessment risk;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Request risk assessment'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Chip(label: Text('${risk.level} · ${risk.score.toStringAsFixed(1)}')),
+              if (risk.rationale.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(risk.rationale),
+              ],
+              if (risk.recommendedAction.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('Recommended action: ${risk.recommendedAction}'),
+              ],
+              if (risk.factors.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('Risk factors', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                for (final factor in risk.factors)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('• $factor'),
+                  ),
+              ],
+              if (risk.modelVersion.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Model: ${risk.modelVersion}'),
               ],
             ],
           ),

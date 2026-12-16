@@ -1670,6 +1670,87 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<Map<String, dynamic>> fetchAttachmentMetadata({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/metadata/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> refreshAttachmentMetadata({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('attachments/$attachmentId/metadata/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchPrivacyScan({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/privacy-scan/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> runPrivacyScan({
+    required String token,
+    required int attachmentId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('attachments/$attachmentId/privacy-scan/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> compareAttachmentVersion({
+    required String token,
+    required int attachmentId,
+    required int versionId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('attachments/$attachmentId/versions/$versionId/compare/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchRequestRiskAssessment({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('requests/$requestId/risk-assessment/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> recalculateRequestRiskAssessment({
+    required String token,
+    required int requestId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('requests/$requestId/risk-assessment/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<http.Response> downloadAttachmentVersion({
     required String token,
     required int attachmentId,

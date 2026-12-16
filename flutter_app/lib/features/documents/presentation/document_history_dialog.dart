@@ -74,6 +74,7 @@ class _DocumentHistoryDialogState extends State<DocumentHistoryDialog> {
                   canRestore: widget.canRestore,
                   onDownload: _downloadVersion,
                   onRestore: _restoreVersion,
+                  onCompare: _compareVersion,
                 ),
                 const SizedBox(height: 16),
                 _AiHistorySection(history: data.aiHistory),
@@ -123,6 +124,25 @@ class _DocumentHistoryDialogState extends State<DocumentHistoryDialog> {
       );
     }
   }
+
+  Future<void> _compareVersion(DocumentVersion version) async {
+    try {
+      final comparison = await widget.repository.compareVersion(
+        attachmentId: widget.attachment.id,
+        versionId: version.id,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _VersionComparisonDialog(comparison: comparison),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not compare version: $error')),
+      );
+    }
+  }
 }
 
 class _DocumentHistoryData {
@@ -138,12 +158,14 @@ class _VersionSection extends StatelessWidget {
     required this.canRestore,
     required this.onDownload,
     required this.onRestore,
+    required this.onCompare,
   });
 
   final DocumentVersionHistory history;
   final bool canRestore;
   final ValueChanged<DocumentVersion> onDownload;
   final ValueChanged<DocumentVersion> onRestore;
+  final ValueChanged<DocumentVersion> onCompare;
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +206,11 @@ class _VersionSection extends StatelessWidget {
                     spacing: 4,
                     children: [
                       IconButton(
+                        tooltip: 'Compare with current',
+                        onPressed: () => onCompare(version),
+                        icon: const Icon(Icons.compare_arrows_outlined),
+                      ),
+                      IconButton(
                         tooltip: 'Download version',
                         onPressed: () => onDownload(version),
                         icon: const Icon(Icons.download_outlined),
@@ -200,6 +227,60 @@ class _VersionSection extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _VersionComparisonDialog extends StatelessWidget {
+  const _VersionComparisonDialog({required this.comparison});
+
+  final DocumentVersionComparison comparison;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Compare version ${comparison.versionNumber}'),
+      content: SizedBox(
+        width: 760,
+        height: 520,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Previous: ${comparison.previousTextLength} characters · Current: ${comparison.currentTextLength} characters',
+            ),
+            if (comparison.diffTruncated)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('The diff is truncated to the first 2,000 lines.'),
+              ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(
+                    comparison.diff.isEmpty
+                        ? 'No text differences found.'
+                        : comparison.diff.join('\n'),
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
     );
   }
 }

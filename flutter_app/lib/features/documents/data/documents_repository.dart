@@ -55,6 +55,66 @@ class DocumentsRepository {
     return DocumentVersionHistory.fromJson(response);
   }
 
+  Future<DocumentMetadata> fetchMetadata(int attachmentId) async {
+    final response = await apiClient.fetchAttachmentMetadata(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DocumentMetadata.fromJson(response);
+  }
+
+  Future<DocumentMetadata> refreshMetadata(int attachmentId) async {
+    final response = await apiClient.refreshAttachmentMetadata(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DocumentMetadata.fromJson(response);
+  }
+
+  Future<DocumentPrivacyScan> fetchPrivacyScan(int attachmentId) async {
+    final response = await apiClient.fetchPrivacyScan(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DocumentPrivacyScan.fromJson(response);
+  }
+
+  Future<DocumentPrivacyScan> runPrivacyScan(int attachmentId) async {
+    final response = await apiClient.runPrivacyScan(
+      token: token,
+      attachmentId: attachmentId,
+    );
+    return DocumentPrivacyScan.fromJson(response);
+  }
+
+  Future<DocumentVersionComparison> compareVersion({
+    required int attachmentId,
+    required int versionId,
+  }) async {
+    final response = await apiClient.compareAttachmentVersion(
+      token: token,
+      attachmentId: attachmentId,
+      versionId: versionId,
+    );
+    return DocumentVersionComparison.fromJson(response);
+  }
+
+  Future<RequestRiskAssessment> fetchRiskAssessment(int requestId) async {
+    final response = await apiClient.fetchRequestRiskAssessment(
+      token: token,
+      requestId: requestId,
+    );
+    return RequestRiskAssessment.fromJson(response);
+  }
+
+  Future<RequestRiskAssessment> recalculateRiskAssessment(int requestId) async {
+    final response = await apiClient.recalculateRequestRiskAssessment(
+      token: token,
+      requestId: requestId,
+    );
+    return RequestRiskAssessment.fromJson(response);
+  }
+
   Future<http.Response> downloadVersion({
     required int attachmentId,
     required int versionId,

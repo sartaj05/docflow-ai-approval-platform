@@ -232,6 +232,134 @@ class AIProcessingHistoryPage {
   }
 }
 
+class DocumentMetadata {
+  const DocumentMetadata({
+    required this.attachmentId,
+    required this.documentType,
+    required this.confidence,
+    required this.fields,
+    required this.source,
+    required this.needsReview,
+    required this.extractedAt,
+  });
+
+  final int attachmentId;
+  final String documentType;
+  final double confidence;
+  final Map<String, dynamic> fields;
+  final String source;
+  final bool needsReview;
+  final DateTime? extractedAt;
+
+  factory DocumentMetadata.fromJson(Map<String, dynamic> json) {
+    return DocumentMetadata(
+      attachmentId: _asInt(json['attachment_id']),
+      documentType: _asString(json['document_type']),
+      confidence: _asNullableDouble(json['confidence']) ?? 0,
+      fields: _asMap(json['fields']),
+      source: _asString(json['source']),
+      needsReview: json['needs_review'] == true,
+      extractedAt: _asDateTime(json['extracted_at']),
+    );
+  }
+}
+
+class DocumentPrivacyScan {
+  const DocumentPrivacyScan({
+    required this.attachmentId,
+    required this.findingCount,
+    required this.piiTypes,
+    required this.findings,
+    required this.redactedText,
+    required this.scannedAt,
+  });
+
+  final int attachmentId;
+  final int findingCount;
+  final List<String> piiTypes;
+  final List<String> findings;
+  final String redactedText;
+  final DateTime? scannedAt;
+
+  factory DocumentPrivacyScan.fromJson(Map<String, dynamic> json) {
+    return DocumentPrivacyScan(
+      attachmentId: _asInt(json['attachment_id']),
+      findingCount: _asInt(json['finding_count']),
+      piiTypes: _asStrings(json['pii_types']),
+      findings: _asStrings(json['findings']),
+      redactedText: _asString(json['redacted_text']),
+      scannedAt: _asDateTime(json['scanned_at']),
+    );
+  }
+}
+
+class DocumentVersionComparison {
+  const DocumentVersionComparison({
+    required this.versionId,
+    required this.versionNumber,
+    required this.currentFilename,
+    required this.previousTextLength,
+    required this.currentTextLength,
+    required this.diff,
+    required this.diffTruncated,
+  });
+
+  final int versionId;
+  final int versionNumber;
+  final String currentFilename;
+  final int previousTextLength;
+  final int currentTextLength;
+  final List<String> diff;
+  final bool diffTruncated;
+
+  factory DocumentVersionComparison.fromJson(Map<String, dynamic> json) {
+    return DocumentVersionComparison(
+      versionId: _asInt(json['version_id']),
+      versionNumber: _asInt(json['version_number']),
+      currentFilename: _asString(json['current_filename']),
+      previousTextLength: _asInt(json['previous_text_length']),
+      currentTextLength: _asInt(json['current_text_length']),
+      diff: _asStrings(json['diff']),
+      diffTruncated: json['diff_truncated'] == true,
+    );
+  }
+}
+
+class RequestRiskAssessment {
+  const RequestRiskAssessment({
+    required this.requestId,
+    required this.score,
+    required this.level,
+    required this.factors,
+    required this.rationale,
+    required this.recommendedAction,
+    required this.modelVersion,
+    required this.assessedAt,
+  });
+
+  final int requestId;
+  final double score;
+  final String level;
+  final List<String> factors;
+  final String rationale;
+  final String recommendedAction;
+  final String modelVersion;
+  final DateTime? assessedAt;
+
+  factory RequestRiskAssessment.fromJson(Map<String, dynamic> json) {
+    return RequestRiskAssessment(
+      requestId: _asInt(json['request_id']),
+      score: _asNullableDouble(json['score']) ?? 0,
+      level: _asString(json['level']),
+      factors: _asStrings(json['factors']),
+      rationale: _asString(json['rationale']),
+      recommendedAction: _asString(json['recommended_action']),
+      modelVersion: _asString(json['model_version']),
+      assessedAt: _asDateTime(json['assessed_at']),
+    );
+  }
+}
+
 class AIReviewQueueItem {
   const AIReviewQueueItem({
     required this.id,
@@ -294,6 +422,18 @@ double? _asNullableDouble(Object? value) {
 }
 
 String _asString(Object? value) => value is String ? value : '';
+
+Map<String, dynamic> _asMap(Object? value) {
+  return value is Map<String, dynamic>
+      ? value
+      : const <String, dynamic>{};
+}
+
+List<String> _asStrings(Object? value) {
+  return value is List
+      ? value.whereType<String>().toList(growable: false)
+      : const <String>[];
+}
 
 String? _asNullableString(Object? value) {
   return value is String && value.trim().isNotEmpty ? value : null;
