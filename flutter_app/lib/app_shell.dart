@@ -26,6 +26,8 @@ import 'features/enterprise/data/enterprise_repository.dart';
 import 'features/enterprise/presentation/enterprise_page.dart';
 import 'features/integrations/data/integrations_repository.dart';
 import 'features/integrations/presentation/integrations_page.dart';
+import 'features/migrations/data/migrations_repository.dart';
+import 'features/migrations/presentation/migrations_page.dart';
 import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
 import 'features/operations/data/operations_repository.dart';
@@ -62,6 +64,7 @@ class AppShell extends StatefulWidget {
     this.adminRepository,
     this.enterpriseRepository,
     this.integrationsRepository,
+    this.migrationsRepository,
     this.currentUserProfile,
     this.initialDeepLink,
     this.searchRepository,
@@ -86,6 +89,7 @@ class AppShell extends StatefulWidget {
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
   final IntegrationsRepository? integrationsRepository;
+  final MigrationsRepository? migrationsRepository;
   final UserProfile? currentUserProfile;
   final Uri? initialDeepLink;
   final SearchRepository? searchRepository;
@@ -214,6 +218,17 @@ class _AppShellState extends State<AppShell> {
         description: 'Storage, accounting, and chat integration connections.',
         backendPath: 'GET/POST /integrations/storage/, /accounting/, /chat/',
         icon: Icons.integration_instructions_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Data migrations',
+      icon: Icons.swap_vertical_circle_outlined,
+      selectedIcon: Icons.swap_vertical_circle,
+      page: PlaceholderPage(
+        title: 'Data migrations',
+        description: 'Validate, import, export, and restore workspace data.',
+        backendPath: 'GET/POST /data/migrations/',
+        icon: Icons.swap_vertical_circle_outlined,
       ),
     ),
     const _Destination(
@@ -630,6 +645,19 @@ class _AppShellState extends State<AppShell> {
         page: IntegrationsPage(repository: integrationsRepository),
       );
     }
+    final migrationsRepository = widget.migrationsRepository;
+    if (migrationsRepository != null &&
+        currentUserProfile?.role == 'ORG_ADMIN') {
+      final migrationsIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Data migrations',
+      );
+      destinations[migrationsIndex] = _Destination(
+        label: 'Data migrations',
+        icon: Icons.swap_vertical_circle_outlined,
+        selectedIcon: Icons.swap_vertical_circle,
+        page: MigrationsPage(repository: migrationsRepository),
+      );
+    }
     final searchRepository = widget.searchRepository;
     if (searchRepository != null) {
       final searchIndex = destinations.indexWhere(
@@ -773,6 +801,7 @@ class _AppShellState extends State<AppShell> {
       case 'Administration':
       case 'Enterprise':
       case 'Integrations':
+      case 'Data migrations':
       case 'Platform controls':
       case 'Operations':
       case 'Billing':

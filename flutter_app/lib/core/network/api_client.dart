@@ -790,6 +790,51 @@ class ApiClient {
     return _decodeMap(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchDataMigrationJobs(String token) async {
+    final response = await _client.get(
+      _endpoint('data/migrations/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createDataMigration({
+    required String token,
+    required String kind,
+    required Map<String, dynamic> payload,
+    bool dryRun = false,
+  }) async {
+    final response = await _client.post(
+      _endpoint('data/migrations/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'kind': kind, 'payload': payload, 'dry_run': dryRun}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> fetchDataMigration({
+    required String token,
+    required int jobId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('data/migrations/$jobId/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> restoreDataMigration({
+    required String token,
+    required int jobId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('data/migrations/$jobId/restore/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<http.Response> downloadReportCsv({
     required String token,
     required String reportPath,
