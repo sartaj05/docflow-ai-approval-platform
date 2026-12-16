@@ -11,7 +11,7 @@ from apps.approvals.models import (
     DocumentRequest,
     RequestStatus,
 )
-from apps.audit.models import AuditAction
+from apps.audit.models import AuditAction, AuditLog, verify_audit_chain
 from apps.organizations.models import Organization
 
 
@@ -56,9 +56,27 @@ class ApprovalLifecycleE2ETests(TestCase):
         user.profile.save()
         return user
 
+    def _login_api(self, user):
+        """Authenticate through Django login and exchange the session for an API token."""
+
+        self.client.defaults.pop("HTTP_AUTHORIZATION", None)
+        self.client.logout()
+        self.assertTrue(
+            self.client.login(
+                username=user.username,
+                password="test-password",
+            )
+        )
+        issued = self.client.post("/api/v1/auth/token/")
+        self.assertEqual(issued.status_code, 201)
+        token = issued.json()["token"]
+        self.assertTrue(token)
+        self.client.defaults["HTTP_AUTHORIZATION"] = f"Token {token}"
+        return token
+
     @patch("apps.api.document_views.queue_document_processing", return_value=None)
     def test_create_upload_submit_approve_and_read_audit_history(self, queue_task):
-        self.client.force_login(self.requester)
+        self._login_api(self.requester)
 
         created = self.client.post(
             "/api/v1/requests/",
@@ -94,7 +112,7 @@ class ApprovalLifecycleE2ETests(TestCase):
         step = ApprovalStep.objects.get(request_id=request_id)
         self.assertEqual(step.assigned_to_id, self.approver.pk)
 
-        self.client.force_login(self.approver)
+        self._login_api(self.approver)
         approved = self.client.post(
             f"/api/v1/approval-steps/{step.pk}/approve/",
             {"comment": "Approved by lifecycle smoke test."},
@@ -103,14 +121,20 @@ class ApprovalLifecycleE2ETests(TestCase):
         self.assertEqual(approved.status_code, 200)
         self.assertEqual(approved.json()["request_status"], RequestStatus.APPROVED)
 
-        self.client.force_login(self.requester)
+        self._login_api(self.requester)
         detail = self.client.get(f"/api/v1/requests/{request_id}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()["status"], RequestStatus.APPROVED)
 
-        self.client.force_login(self.requester)
         audit = self.client.get(f"/api/v1/requests/{request_id}/audit/")
         self.assertEqual(audit.status_code, 200)
         actions = {item["action"] for item in audit.json()}
         self.assertIn(AuditAction.CREATED, actions)
+        self.assertIn(AuditAction.UPLOADED, actions)
         self.assertIn(AuditAction.SUBMITTED, actions)
+        self.assertIn(AuditAction.APPROVED, actions)
+        self.assertIsNone(
+            verify_audit_chain(
+                AuditLog.objects.filter(organization=self.organization),
+            )
+        )

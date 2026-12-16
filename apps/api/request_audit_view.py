@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,8 +22,9 @@ class RequestAuditHistoryView(APIView):
         rows = audit_queryset(request.user).filter(
             organization=document_request.organization,
         ).filter(
-            model_name="DocumentRequest",
-            object_id=str(document_request.pk),
+            Q(object_id=str(document_request.pk))
+            | Q(extra_data__request_id=document_request.pk)
+            | Q(extra_data__request_id=str(document_request.pk)),
         ).order_by("-created_at")
         return Response([{
             "id": item.pk,
