@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:docflow_flutter/app_shell.dart';
+import 'package:docflow_flutter/features/auth/data/auth_repository.dart';
 import 'package:docflow_flutter/features/auth/presentation/login_page.dart';
 
 void main() {
@@ -68,5 +69,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(submitted, isTrue);
+  });
+
+  testWidgets('filters administrative destinations for a requester', (
+    tester,
+  ) async {
+    const profile = UserProfile(
+      id: 7,
+      username: 'requester',
+      email: 'requester@example.com',
+      fullName: 'Requester',
+      organization: 'DocFlow',
+      department: null,
+      role: 'STAFF',
+      phone: '',
+      designation: '',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: AppShell(currentUserProfile: profile)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('nav-Administration')), findsNothing);
+    expect(find.byKey(const ValueKey('nav-Enterprise')), findsNothing);
+    expect(find.byKey(const ValueKey('nav-Requests')), findsOneWidget);
   });
 }

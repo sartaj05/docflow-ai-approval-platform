@@ -717,7 +717,52 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
-    return destinations;
+    return destinations
+        .where((destination) => _canAccessDestination(
+              destination.label,
+              currentUserProfile?.role,
+            ))
+        .toList(growable: false);
+  }
+
+  bool _canAccessDestination(String label, String? role) {
+    // A shell without a session is kept usable for previews and widget tests.
+    if (role == null || role.isEmpty) return true;
+
+    const workspaceRoles = {
+      'ORG_ADMIN',
+      'DEPARTMENT_HEAD',
+      'STAFF',
+      'APPROVER',
+      'AUDITOR',
+    };
+    const approvalRoles = {'ORG_ADMIN', 'DEPARTMENT_HEAD', 'APPROVER'};
+    const auditRoles = {'ORG_ADMIN', 'AUDITOR'};
+
+    switch (label) {
+      case 'Approval Inbox':
+        return approvalRoles.contains(role);
+      case 'Administration':
+      case 'Enterprise':
+      case 'Platform controls':
+      case 'Operations':
+      case 'Billing':
+        return role == 'ORG_ADMIN';
+      case 'Audit logs':
+      case 'Compliance':
+      case 'AI governance':
+      case 'Document security':
+        return auditRoles.contains(role);
+      case 'Dashboard':
+      case 'Requests':
+      case 'Documents':
+      case 'More':
+      case 'Reports':
+      case 'Search':
+        return workspaceRoles.contains(role);
+      default:
+        return false;
+    }
   }
 }
 
