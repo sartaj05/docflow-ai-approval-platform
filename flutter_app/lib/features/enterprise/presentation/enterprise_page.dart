@@ -60,7 +60,9 @@ class _EnterprisePageState extends State<EnterprisePage> {
                     workspace: workspace,
                     profile: widget.profile,
                     onAddUser: _canManageUsers ? _addUser : null,
+                    onInviteUser: _canManageUsers ? _inviteUser : null,
                     onToggleUser: _toggleUser,
+                    onUpdateUserRole: _updateUserRole,
                     onResetUserPassword: _resetUserPassword,
                     onAddProvider: _addProvider,
                     onAddSignatureProvider: _canManageUsers
@@ -121,6 +123,21 @@ class _EnterprisePageState extends State<EnterprisePage> {
     }
   }
 
+  Future<void> _inviteUser() async {
+    final values = await _showInvitationDialog();
+    if (values == null) return;
+    try {
+      await widget.repository.createInvitation(
+        email: values['email']!,
+        role: values['role']!,
+      );
+      _reload();
+      _showMessage('Invitation sent.');
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
+  }
+
   Future<void> _toggleUser(EnterpriseUser user) async {
     final action = user.isActive ? 'deactivate' : 'reactivate';
     final confirmed = await showDialog<bool>(
@@ -148,6 +165,37 @@ class _EnterprisePageState extends State<EnterprisePage> {
       );
       _reload();
       _showMessage('User ${user.isActive ? 'deactivated' : 'reactivated'}.');
+    } catch (error) {
+      _showMessage(error.toString(), isError: true);
+    }
+  }
+
+  Future<void> _updateUserRole(EnterpriseUser user) async {
+    const roles = <String>[
+      'STAFF',
+      'APPROVER',
+      'AUDITOR',
+      'DEPARTMENT_HEAD',
+      'ORG_ADMIN',
+    ];
+    final role = await showDialog<String>(
+      context: context,
+      builder: (_) => SimpleDialog(
+        title: Text('Change role for ${user.name}'),
+        children: [
+          for (final option in roles)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(option),
+              child: Text(_humanize(option)),
+            ),
+        ],
+      ),
+    );
+    if (role == null || role == user.role) return;
+    try {
+      await widget.repository.updateUserRole(userId: user.id, role: role);
+      _reload();
+      _showMessage('User role updated.');
     } catch (error) {
       _showMessage(error.toString(), isError: true);
     }
@@ -427,6 +475,28 @@ class _EnterprisePageState extends State<EnterprisePage> {
     return result;
   }
 
+  Future<Map<String, String>?> _showInvitationDialog() async {
+    final controllers = {
+      'email': TextEditingController(),
+      'role': TextEditingController(text: 'STAFF'),
+    };
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _FieldDialog(
+        title: 'Invite workspace user',
+        fields: controllers,
+        labels: const {
+          'email': 'Email address',
+          'role': 'Role (STAFF, APPROVER, AUDITOR, ...)',
+        },
+      ),
+    );
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+    return result;
+  }
+
   Future<Map<String, String>?> _showWebhookDialog() async {
     final controllers = {
       'name': TextEditingController(),
@@ -457,7 +527,9 @@ class _EnterpriseContent extends StatelessWidget {
     required this.workspace,
     required this.profile,
     required this.onAddUser,
+    required this.onInviteUser,
     required this.onToggleUser,
+    required this.onUpdateUserRole,
     required this.onResetUserPassword,
     required this.onAddProvider,
     required this.onAddSignatureProvider,
@@ -471,7 +543,9 @@ class _EnterpriseContent extends StatelessWidget {
   final EnterpriseWorkspace workspace;
   final UserProfile profile;
   final VoidCallback? onAddUser;
+  final VoidCallback? onInviteUser;
   final ValueChanged<EnterpriseUser> onToggleUser;
+  final ValueChanged<EnterpriseUser> onUpdateUserRole;
   final ValueChanged<EnterpriseUser> onResetUserPassword;
   final VoidCallback onAddProvider;
   final VoidCallback? onAddSignatureProvider;
@@ -510,10 +584,20 @@ class _EnterpriseContent extends StatelessWidget {
           icon: Icons.people_outline,
           action: onAddUser == null
               ? null
-              : OutlinedButton.icon(
-                  onPressed: onAddUser,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Add user'),
+              : Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onInviteUser,
+                      icon: const Icon(Icons.mail_outline),
+                      label: const Text('Invite user'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: onAddUser,
+                      icon: const Icon(Icons.person_add_alt_1),
+                      label: const Text('Add user'),
+                    ),
+                  ],
                 ),
           child: workspace.users.isEmpty
               ? const Text('The directory is unavailable for this role.')
@@ -531,6 +615,7 @@ class _EnterpriseContent extends StatelessWidget {
                             : PopupMenuButton<String>(
                                 onSelected: (value) {
                                   if (value == 'toggle') onToggleUser(user);
+                                  if (value == 'role') onUpdateUserRole(user);
                                   if (value == 'reset') {
                                     onResetUserPassword(user);
                                   }
@@ -543,6 +628,10 @@ class _EnterpriseContent extends StatelessWidget {
                                           ? 'Deactivate'
                                           : 'Reactivate',
                                     ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'role',
+                                    child: Text('Change role'),
                                   ),
                                   const PopupMenuItem(
                                     value: 'reset',

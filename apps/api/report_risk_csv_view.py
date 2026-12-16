@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 
 from apps.api.report_views import ReportAccessMixin
 from apps.reports.services.report_helpers import export_risk_summary_to_csv
+from apps.reports.services.history import record_report_download
 
 
 class RiskReportCSVAPIView(ReportAccessMixin, APIView):
@@ -10,4 +11,11 @@ class RiskReportCSVAPIView(ReportAccessMixin, APIView):
         queryset = self.get_queryset(request)
         if queryset is None:
             return Response({"detail": "You do not have access to reports."}, status=403)
-        return export_risk_summary_to_csv(queryset)
+        response = export_risk_summary_to_csv(queryset)
+        record_report_download(
+            request,
+            response,
+            report_type="RISKS",
+            filename="risk_level_report.csv",
+        )
+        return response

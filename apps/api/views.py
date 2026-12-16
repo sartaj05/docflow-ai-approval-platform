@@ -35,5 +35,11 @@ class APIRootView(APIView):
                 "public_shares": request.build_absolute_uri("share/{token}/summary/"),
                 "notification_deliveries": request.build_absolute_uri("notifications/deliveries/"),
                 "approval_reminders": request.build_absolute_uri("reminders/"),
+                "scheduled_report_executions": request.build_absolute_uri(
+                    "reports/schedules/{id}/executions/"
+                ),
+                "report_download_history": request.build_absolute_uri(
+                    "reports/download-history/"
+                ),
             },
         })

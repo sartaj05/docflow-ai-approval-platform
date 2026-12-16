@@ -45,10 +45,20 @@ class _ScheduledReportsDialogState extends State<ScheduledReportsDialog> {
               children: [
                 Align(
                   alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _openForm(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('New schedule'),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _showDownloadHistory,
+                        icon: const Icon(Icons.download_outlined),
+                        label: const Text('Download history'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _busy ? null : () => _openForm(),
+                        icon: const Icon(Icons.add),
+                        label: const Text('New schedule'),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -62,6 +72,7 @@ class _ScheduledReportsDialogState extends State<ScheduledReportsDialog> {
                             schedule: schedules[index],
                             busy: _busy,
                             onEdit: () => _openForm(schedules[index]),
+                            onHistory: () => _showExecutionHistory(schedules[index]),
                             onToggle: () => _toggle(schedules[index]),
                             onDelete: () => _delete(schedules[index]),
                           ),
@@ -78,6 +89,23 @@ class _ScheduledReportsDialogState extends State<ScheduledReportsDialog> {
           child: const Text('Close'),
         ),
       ],
+    );
+  }
+
+  Future<void> _showExecutionHistory(ScheduledReport schedule) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _ExecutionHistoryDialog(
+        repository: widget.repository,
+        schedule: schedule,
+      ),
+    );
+  }
+
+  Future<void> _showDownloadHistory() {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _DownloadHistoryDialog(repository: widget.repository),
     );
   }
 
@@ -177,6 +205,7 @@ class _ScheduleTile extends StatelessWidget {
     required this.schedule,
     required this.busy,
     required this.onEdit,
+    required this.onHistory,
     required this.onToggle,
     required this.onDelete,
   });
@@ -184,6 +213,7 @@ class _ScheduleTile extends StatelessWidget {
   final ScheduledReport schedule;
   final bool busy;
   final VoidCallback onEdit;
+  final VoidCallback onHistory;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
 
@@ -210,6 +240,11 @@ class _ScheduleTile extends StatelessWidget {
             icon: const Icon(Icons.edit_outlined),
           ),
           IconButton(
+            tooltip: 'Execution history',
+            onPressed: busy ? null : onHistory,
+            icon: const Icon(Icons.history_outlined),
+          ),
+          IconButton(
             tooltip: schedule.isActive ? 'Pause schedule' : 'Resume schedule',
             onPressed: busy ? null : onToggle,
             icon: Icon(schedule.isActive ? Icons.pause : Icons.play_arrow),
@@ -221,6 +256,90 @@ class _ScheduleTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ExecutionHistoryDialog extends StatelessWidget {
+  const _ExecutionHistoryDialog({required this.repository, required this.schedule});
+
+  final ReportsRepository repository;
+  final ScheduledReport schedule;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('${schedule.name} execution history'),
+      content: SizedBox(
+        width: 720,
+        height: 420,
+        child: FutureBuilder<List<ScheduledReportExecution>>(
+          future: repository.fetchScheduledReportExecutions(schedule.id),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) return Text('${snapshot.error}');
+            final rows = snapshot.data ?? const <ScheduledReportExecution>[];
+            if (rows.isEmpty) return const Center(child: Text('No executions recorded yet.'));
+            return ListView.separated(
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const Divider(),
+              itemBuilder: (_, index) {
+                final row = rows[index];
+                final error = row.errorMessage.isEmpty ? '' : '\n${row.errorMessage}';
+                return ListTile(
+                  leading: Icon(row.status == 'SENT' ? Icons.check_circle_outline : Icons.error_outline),
+                  title: Text('${row.status} · ${row.filename.isEmpty ? 'No file' : row.filename}'),
+                  subtitle: Text('${_formatDateTime(row.startedAt)} · ${row.recipientCount} recipients$error'),
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+    );
+  }
+}
+
+class _DownloadHistoryDialog extends StatelessWidget {
+  const _DownloadHistoryDialog({required this.repository});
+
+  final ReportsRepository repository;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Report download history'),
+      content: SizedBox(
+        width: 720,
+        height: 420,
+        child: FutureBuilder<List<ReportDownloadLog>>(
+          future: repository.fetchReportDownloadHistory(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) return Text('${snapshot.error}');
+            final rows = snapshot.data ?? const <ReportDownloadLog>[];
+            if (rows.isEmpty) return const Center(child: Text('No report downloads recorded yet.'));
+            return ListView.separated(
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const Divider(),
+              itemBuilder: (_, index) {
+                final row = rows[index];
+                return ListTile(
+                  leading: const Icon(Icons.file_download_outlined),
+                  title: Text(row.filename),
+                  subtitle: Text('${row.reportType} · ${_formatDateTime(row.downloadedAt)}'),
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
     );
   }
 }
@@ -355,4 +474,10 @@ String _formatDate(DateTime? value) {
   if (value == null) return 'Not scheduled';
   final local = value.toLocal();
   return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+}
+
+String _formatDateTime(DateTime? value) {
+  if (value == null) return 'Unknown time';
+  final local = value.toLocal();
+  return '${_formatDate(local)} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }

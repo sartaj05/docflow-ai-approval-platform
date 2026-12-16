@@ -108,4 +108,21 @@ class ReportsRepository {
   Future<void> deleteScheduledReport(int scheduleId) {
     return apiClient.deleteScheduledReport(token: token, scheduleId: scheduleId);
   }
+
+  Future<List<ScheduledReportExecution>> fetchScheduledReportExecutions(
+    int scheduleId,
+  ) async {
+    final response = await apiClient.fetchScheduledReportExecutions(
+      token: token,
+      scheduleId: scheduleId,
+    );
+    return response
+        .map(ScheduledReportExecution.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<List<ReportDownloadLog>> fetchReportDownloadHistory() async {
+    final response = await apiClient.fetchReportDownloadHistory(token);
+    return response.map(ReportDownloadLog.fromJson).toList(growable: false);
+  }
 }

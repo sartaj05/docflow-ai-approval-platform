@@ -91,6 +91,28 @@ class EnterpriseRepository {
     );
   }
 
+  Future<Map<String, dynamic>> updateUserRole({
+    required int userId,
+    required String role,
+  }) {
+    return apiClient.updateAdminUser(
+      token: token,
+      userId: userId,
+      payload: {'role': role.trim().toUpperCase()},
+    );
+  }
+
+  Future<Map<String, dynamic>> createInvitation({
+    required String email,
+    required String role,
+  }) {
+    return apiClient.createOrganizationInvitation(
+      token: token,
+      email: email,
+      role: role,
+    );
+  }
+
   Future<Map<String, dynamic>> resetUserPassword(int userId) {
     return apiClient.resetAdminUserPassword(token: token, userId: userId);
   }

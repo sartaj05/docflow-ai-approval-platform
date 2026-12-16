@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
 from apps.organizations.models import Organization
-from apps.reports.models import ScheduledReport
+from apps.reports.models import ScheduledReport, ScheduledReportExecution
 from apps.reports.services.scheduled_reports import (
     advance_schedule,
     run_due_scheduled_reports,
@@ -55,6 +55,10 @@ class ScheduledReportTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.admin.email])
         self.assertEqual(mail.outbox[0].attachments[0][0], "approval_requests_report.csv")
+        execution = ScheduledReportExecution.objects.get(schedule=schedule)
+        self.assertEqual(execution.status, ScheduledReportExecution.Status.SENT)
+        self.assertEqual(execution.recipient_count, 1)
+        self.assertEqual(execution.filename, "approval_requests_report.csv")
 
     def test_monthly_schedule_handles_short_months(self):
         current = timezone.make_aware(timezone.datetime(2027, 1, 31, 9, 0))

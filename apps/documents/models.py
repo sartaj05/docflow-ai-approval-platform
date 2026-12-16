@@ -76,6 +76,23 @@ def validate_document_file_for_organization(file, organization=None):
         ".doc": (b"\xd0\xcf\x11\xe0",),
         ".docx": (b"PK\x03\x04",),
     }
+    allowed_content_types = {
+        ".pdf": {"application/pdf"},
+        ".jpg": {"image/jpeg"},
+        ".jpeg": {"image/jpeg"},
+        ".png": {"image/png"},
+        ".doc": {"application/msword"},
+        ".docx": {
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        },
+    }
+    content_type = getattr(file, "content_type", "")
+    if content_type and content_type != "application/octet-stream":
+        expected_types = allowed_content_types.get(ext, set())
+        if expected_types and content_type.lower() not in expected_types:
+            raise ValidationError(
+                f"The uploaded content type '{content_type}' does not match its '{ext}' extension."
+            )
     signatures = magic_signatures.get(ext)
     if signatures:
         current_position = file.tell() if hasattr(file, "tell") else 0

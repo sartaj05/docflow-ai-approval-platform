@@ -57,6 +57,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
     _pushListener = _handlePushNotification;
     PushNotificationService.latest.addListener(_pushListener);
+    if (PushNotificationService.latest.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handlePushNotification();
+      });
+    }
   }
 
   @override

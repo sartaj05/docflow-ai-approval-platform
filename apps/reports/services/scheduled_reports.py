@@ -1,5 +1,6 @@
 import calendar
 import csv
+import hashlib
 from datetime import timedelta
 
 from django.core.mail import EmailMultiAlternatives
@@ -17,7 +18,7 @@ from apps.notifications.emails.email_service import (
     get_from_email_for_organization,
     is_email_enabled,
 )
-from apps.reports.models import ScheduledReport
+from apps.reports.models import ScheduledReport, ScheduledReportExecution
 from apps.reports.services.report_helpers import (
     apply_report_filters,
     export_requests_to_csv,
@@ -89,6 +90,11 @@ def send_scheduled_report(schedule):
     )
     email.attach(filename, content, "text/csv")
     email.send(fail_silently=False)
+    return {
+        "filename": filename,
+        "content": content,
+        "recipient_count": len(recipients),
+    }
 
 
 def run_due_scheduled_reports(now=None):
@@ -100,15 +106,42 @@ def run_due_scheduled_reports(now=None):
     for schedule in schedules:
         summary["checked"] += 1
         schedule.last_run_at = now
+        execution = ScheduledReportExecution.objects.create(
+            schedule=schedule,
+            organization=schedule.organization,
+            status=ScheduledReportExecution.Status.RUNNING,
+            started_at=now,
+        )
         try:
-            send_scheduled_report(schedule)
+            result = send_scheduled_report(schedule)
+            content = result["content"]
             schedule.last_status = "SENT"
             schedule.last_error = ""
+            execution.status = ScheduledReportExecution.Status.SENT
+            execution.filename = result["filename"]
+            execution.file_size = len(content)
+            execution.file_sha256 = hashlib.sha256(content).hexdigest()
+            execution.recipient_count = result["recipient_count"]
+            execution.completed_at = timezone.now()
             summary["sent"] += 1
         except Exception as exc:
             schedule.last_status = "FAILED"
             schedule.last_error = str(exc)
+            execution.status = ScheduledReportExecution.Status.FAILED
+            execution.error_message = str(exc)
+            execution.completed_at = timezone.now()
             summary["failed"] += 1
+        execution.save(
+            update_fields=[
+                "status",
+                "filename",
+                "file_size",
+                "file_sha256",
+                "recipient_count",
+                "error_message",
+                "completed_at",
+            ]
+        )
         schedule.next_run_at = advance_schedule(schedule.next_run_at, schedule.frequency)
         while schedule.next_run_at <= now:
             schedule.next_run_at = advance_schedule(schedule.next_run_at, schedule.frequency)

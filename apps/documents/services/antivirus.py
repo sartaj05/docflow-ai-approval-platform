@@ -16,6 +16,11 @@ def scan_document_file(file_path):
     """Run the configured ClamAV-compatible command against one file."""
 
     if not getattr(settings, "CLAMAV_ENABLED", False):
+        if getattr(settings, "REQUIRE_CLAMAV_SCAN", False):
+            return {
+                "status": VirusScanStatus.ERROR,
+                "message": "Antivirus scanning is required but ClamAV is not enabled.",
+            }
         return {
             "status": VirusScanStatus.CLEAN,
             "message": "Antivirus scanning is disabled by configuration.",

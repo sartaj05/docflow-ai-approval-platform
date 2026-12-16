@@ -693,6 +693,27 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchScheduledReportExecutions({
+    required String token,
+    required int scheduleId,
+  }) async {
+    final response = await _client.get(
+      _endpoint('reports/schedules/$scheduleId/executions/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchReportDownloadHistory(
+    String token,
+  ) async {
+    final response = await _client.get(
+      _endpoint('reports/download-history/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchStorageIntegrations(String token) async {
     final response = await _client.get(
       _endpoint('integrations/storage/'),
@@ -1307,6 +1328,19 @@ class ApiClient {
       _endpoint('users/'),
       headers: _jsonTokenHeaders(token),
       body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> createOrganizationInvitation({
+    required String token,
+    required String email,
+    required String role,
+  }) async {
+    final response = await _client.post(
+      _endpoint('invitations/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'email': email.trim(), 'role': role.trim().toUpperCase()}),
     );
     return _decodeMap(response);
   }

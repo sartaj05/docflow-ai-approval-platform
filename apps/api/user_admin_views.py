@@ -11,6 +11,8 @@ from apps.accounts.models import User, UserRole
 from apps.api.identity_views import is_org_admin
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
 from apps.departments.models import Department
+from apps.audit.models import AuditAction
+from apps.audit.services.audit_logger import create_audit_log
 
 
 MANAGED_ROLES = {
@@ -136,6 +138,15 @@ class UserAdminListView(APIView):
             profile.save(update_fields=["organization", "department", "role", "is_active", "updated_at"])
 
         payload = _serialize_user(user)
+        create_audit_log(
+            request=request,
+            organization=organization,
+            action=AuditAction.CREATED,
+            model_name="User",
+            object_id=user.pk,
+            message=f"User {user.email} was created for workspace administration.",
+            extra_data={"role": role, "department_id": department.pk if department else None},
+        )
         if temporary_password:
             payload["temporary_password"] = temporary_password
         return Response(payload, status=201)
@@ -195,6 +206,19 @@ class UserAdminDetailView(APIView):
         with transaction.atomic():
             user.save(update_fields=["email", "full_name", "is_active", "updated_at"])
             profile.save(update_fields=["role", "department", "is_active", "updated_at"])
+        create_audit_log(
+            request=request,
+            organization=profile.organization,
+            action=AuditAction.UPDATED,
+            model_name="User",
+            object_id=user.pk,
+            message=f"User {user.email} was updated by workspace administration.",
+            extra_data={
+                "role": profile.role,
+                "department_id": profile.department_id,
+                "is_active": user.is_active,
+            },
+        )
         return Response(_serialize_user(user))
 
     def delete(self, request, pk):
@@ -207,6 +231,14 @@ class UserAdminDetailView(APIView):
         user.profile.is_active = False
         user.save(update_fields=["is_active", "updated_at"])
         user.profile.save(update_fields=["is_active", "updated_at"])
+        create_audit_log(
+            request=request,
+            organization=user.profile.organization,
+            action=AuditAction.DELETED,
+            model_name="User",
+            object_id=user.pk,
+            message=f"User {user.email} was deactivated.",
+        )
         return Response(_serialize_user(user))
 
 
@@ -230,4 +262,13 @@ class UserAdminPasswordResetView(APIView):
             return Response({"detail": validation_error.messages}, status=400)
         user.set_password(password)
         user.save(update_fields=["password", "updated_at"])
+        create_audit_log(
+            request=request,
+            organization=user.profile.organization,
+            action=AuditAction.UPDATED,
+            model_name="User",
+            object_id=user.pk,
+            message=f"Password reset issued for {user.email}.",
+            extra_data={"password_reset": True},
+        )
         return Response({"temporary_password": password})

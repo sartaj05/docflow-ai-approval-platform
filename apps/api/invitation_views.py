@@ -9,6 +9,8 @@ from apps.accounts.email_service import send_organization_invitation
 from apps.accounts.models import OrganizationInvitation, UserRole
 from apps.api.permissions import HasActiveWorkspace, get_user_organization
 from apps.accounts.services.role_permissions import has_role_permission
+from apps.audit.models import AuditAction
+from apps.audit.services.audit_logger import create_audit_log
 
 
 MANAGED_INVITATION_ROLES = {
@@ -56,6 +58,15 @@ class OrganizationInvitationView(APIView):
             invited_by=request.user,
         )
         send_organization_invitation(invitation, raw_token)
+        create_audit_log(
+            request=request,
+            organization=organization,
+            action=AuditAction.CREATED,
+            model_name="OrganizationInvitation",
+            object_id=invitation.pk,
+            message=f"An invitation was sent to {email}.",
+            extra_data={"role": role},
+        )
         return Response(
             {
                 "id": invitation.pk,

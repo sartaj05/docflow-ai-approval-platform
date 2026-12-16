@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from apps.accounts.models import User, UserRole
 from apps.organizations.models import Organization
-from apps.reports.models import ScheduledReport
+from apps.reports.models import ReportDownloadLog, ScheduledReport, ScheduledReportExecution
 
 
 class ScheduledReportApiTests(TestCase):
@@ -52,3 +52,42 @@ class ScheduledReportApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["is_active"])
+
+    def test_admin_can_read_persisted_execution_history(self):
+        report = ScheduledReport.objects.create(
+            organization=self.organization,
+            created_by=self.admin,
+            name="History report",
+            recipient_emails=[self.admin.email],
+        )
+        execution = ScheduledReportExecution.objects.create(
+            schedule=report,
+            organization=self.organization,
+            status=ScheduledReportExecution.Status.SENT,
+            filename="history.csv",
+            file_size=42,
+            recipient_count=1,
+        )
+
+        response = self.client.get(
+            f"/api/v1/reports/schedules/{report.pk}/executions/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()[0]["id"], execution.pk)
+        self.assertEqual(response.json()[0]["filename"], "history.csv")
+
+    def test_admin_can_read_report_download_history(self):
+        download = ReportDownloadLog.objects.create(
+            organization=self.organization,
+            user=self.admin,
+            report_type="REQUESTS",
+            filename="requests.csv",
+            file_size=128,
+        )
+
+        response = self.client.get("/api/v1/reports/download-history/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()[0]["id"], download.pk)
+        self.assertEqual(response.json()[0]["report_type"], "REQUESTS")

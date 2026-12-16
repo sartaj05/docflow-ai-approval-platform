@@ -8,7 +8,9 @@ from rest_framework.views import APIView
 from apps.accounts.models import UserRole
 from apps.api.audit_feed_view import audit_queryset
 from apps.api.permissions import HasActiveWorkspace
-from apps.audit.models import verify_audit_chain
+from apps.api.permissions import get_user_organization
+from apps.audit.models import AuditAction, verify_audit_chain
+from apps.audit.services.audit_logger import create_audit_log
 
 
 class AuditExportView(APIView):
@@ -63,4 +65,12 @@ class AuditExportView(APIView):
                     item.event_hash,
                 ]
             )
+        create_audit_log(
+            request=request,
+            organization=get_user_organization(request.user),
+            action=AuditAction.EXPORTED,
+            model_name="AuditLog",
+            message="Audit logs exported as CSV.",
+            extra_data={"record_count": logs.count()},
+        )
         return response

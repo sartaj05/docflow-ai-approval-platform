@@ -38,6 +38,13 @@ class PushNotificationService {
       FirebaseMessaging.onMessage.listen((message) {
         latest.value = PushNotification.fromMessage(message);
       });
+      FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        latest.value = PushNotification.fromMessage(message);
+      });
+      final initialMessage = await messaging.getInitialMessage();
+      if (initialMessage != null) {
+        latest.value = PushNotification.fromMessage(initialMessage);
+      }
       await messaging.getToken();
     } on FirebaseException catch (error) {
       debugPrint('Push notifications are not configured: ${error.message}');

@@ -564,6 +564,70 @@ def check_smtp_connection():
         )
 
 
+def check_error_monitoring():
+    dsn = getattr(settings, "SENTRY_DSN", "")
+    required = getattr(settings, "REQUIRE_ERROR_MONITORING", False)
+    if not dsn:
+        return make_check(
+            key="error_monitoring",
+            title="Error Monitoring",
+            status=CHECK_FAIL if required else CHECK_WARNING,
+            message="Sentry error monitoring is not configured.",
+            recommendation="Set SENTRY_DSN and verify the project receives a test event.",
+            details={"required": required},
+        )
+    try:
+        import sentry_sdk  # noqa: F401
+    except ImportError:
+        return make_check(
+            key="error_monitoring",
+            title="Error Monitoring",
+            status=CHECK_FAIL,
+            message="SENTRY_DSN is configured but sentry-sdk is not installed.",
+            recommendation="Install the pinned requirements before deployment.",
+        )
+    return make_check(
+        key="error_monitoring",
+        title="Error Monitoring",
+        status=CHECK_PASS,
+        message="Sentry error monitoring is configured.",
+        details={
+            "environment": getattr(settings, "SENTRY_ENVIRONMENT", ""),
+            "traces_sample_rate": getattr(settings, "SENTRY_TRACES_SAMPLE_RATE", 0.0),
+        },
+    )
+
+
+def check_antivirus_scanning():
+    enabled = getattr(settings, "CLAMAV_ENABLED", False)
+    required = getattr(settings, "REQUIRE_CLAMAV_SCAN", False)
+    if enabled:
+        command = str(getattr(settings, "CLAMAV_COMMAND", "clamscan")).split()[0]
+        if not shutil.which(command):
+            return make_check(
+                key="antivirus",
+                title="Antivirus Scanning",
+                status=CHECK_FAIL,
+                message=f"ClamAV command '{command}' is not available.",
+                recommendation="Install ClamAV and verify CLAMAV_COMMAND in the runtime image.",
+            )
+        return make_check(
+            key="antivirus",
+            title="Antivirus Scanning",
+            status=CHECK_PASS,
+            message="ClamAV scanning is enabled for uploaded documents.",
+            details={"required": required, "command": command},
+        )
+    return make_check(
+        key="antivirus",
+        title="Antivirus Scanning",
+        status=CHECK_FAIL if required else CHECK_WARNING,
+        message="ClamAV scanning is disabled.",
+        recommendation="Enable CLAMAV_ENABLED and provide a reachable clamscan binary.",
+        details={"required": required},
+    )
+
+
 def check_staticfiles():
     static_root = Path(getattr(settings, "STATIC_ROOT", ""))
 
@@ -890,6 +954,8 @@ def get_deployment_readiness_summary():
         check_celery_worker(),
         check_celery_beat_schedule(),
         check_smtp_connection(),
+        check_error_monitoring(),
+        check_antivirus_scanning(),
         check_staticfiles(),
         check_media_root(),
         check_backup_system(),

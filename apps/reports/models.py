@@ -417,3 +417,84 @@ class ScheduledReport(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.organization.name}"
+
+
+class ScheduledReportExecution(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "RUNNING", "Running"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+
+    schedule = models.ForeignKey(
+        ScheduledReport,
+        on_delete=models.CASCADE,
+        related_name="executions",
+    )
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="scheduled_report_executions",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.RUNNING,
+        db_index=True,
+    )
+    filename = models.CharField(max_length=255, blank=True)
+    file_size = models.PositiveIntegerField(default=0)
+    file_sha256 = models.CharField(max_length=64, blank=True, default="")
+    recipient_count = models.PositiveIntegerField(default=0)
+    error_message = models.TextField(blank=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-started_at", "-pk"]
+        indexes = [
+            models.Index(fields=["schedule", "started_at"]),
+            models.Index(fields=["organization", "status", "started_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.schedule.name} - {self.status} - {self.started_at}"
+
+
+class ReportDownloadLog(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="report_downloads",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="report_downloads",
+        null=True,
+        blank=True,
+    )
+    scheduled_report = models.ForeignKey(
+        ScheduledReport,
+        on_delete=models.SET_NULL,
+        related_name="download_logs",
+        null=True,
+        blank=True,
+    )
+    report_type = models.CharField(max_length=40)
+    filename = models.CharField(max_length=255)
+    filters = models.JSONField(default=dict, blank=True)
+    file_size = models.PositiveIntegerField(default=0)
+    file_sha256 = models.CharField(max_length=64, blank=True, default="")
+    downloaded_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-downloaded_at", "-pk"]
+        indexes = [
+            models.Index(fields=["organization", "downloaded_at"]),
+            models.Index(fields=["report_type", "downloaded_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.filename} - {self.downloaded_at}"

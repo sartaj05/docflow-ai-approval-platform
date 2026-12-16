@@ -92,6 +92,73 @@ class ScheduledReport {
   }
 }
 
+class ScheduledReportExecution {
+  const ScheduledReportExecution({
+    required this.id,
+    required this.scheduleId,
+    required this.status,
+    required this.filename,
+    required this.fileSize,
+    required this.recipientCount,
+    required this.errorMessage,
+    required this.startedAt,
+    required this.completedAt,
+  });
+
+  final int id;
+  final int scheduleId;
+  final String status;
+  final String filename;
+  final int fileSize;
+  final int recipientCount;
+  final String errorMessage;
+  final DateTime? startedAt;
+  final DateTime? completedAt;
+
+  factory ScheduledReportExecution.fromJson(Map<String, dynamic> json) {
+    return ScheduledReportExecution(
+      id: _asInt(json['id']),
+      scheduleId: _asInt(json['schedule_id']),
+      status: _asString(json['status']),
+      filename: _asString(json['filename']),
+      fileSize: _asInt(json['file_size']),
+      recipientCount: _asInt(json['recipient_count']),
+      errorMessage: _asString(json['error_message']),
+      startedAt: _asDateTime(json['started_at']),
+      completedAt: _asDateTime(json['completed_at']),
+    );
+  }
+}
+
+class ReportDownloadLog {
+  const ReportDownloadLog({
+    required this.id,
+    required this.reportType,
+    required this.filename,
+    required this.fileSize,
+    required this.userId,
+    required this.downloadedAt,
+  });
+
+  final int id;
+  final String reportType;
+  final String filename;
+  final int fileSize;
+  final int? userId;
+  final DateTime? downloadedAt;
+
+  factory ReportDownloadLog.fromJson(Map<String, dynamic> json) {
+    return ReportDownloadLog(
+      id: _asInt(json['id']),
+      reportType: _asString(json['report_type']),
+      filename: _asString(json['filename']),
+      fileSize: _asInt(json['file_size']),
+      userId: _asNullableInt(json['user_id']),
+      downloadedAt: _asDateTime(json['downloaded_at']),
+    );
+  }
+}
+
 class ReportSummary {
   const ReportSummary({
     required this.totalRequests,

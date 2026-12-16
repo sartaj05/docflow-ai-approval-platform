@@ -4,6 +4,9 @@ from django.core.exceptions import ImproperlyConfigured
 
 DEBUG = False
 
+REQUIRE_CLAMAV_SCAN = config("REQUIRE_CLAMAV_SCAN", default=True, cast=bool)
+REQUIRE_ERROR_MONITORING = config("REQUIRE_ERROR_MONITORING", default=True, cast=bool)
+
 if (
     len(SECRET_KEY) < 50
     or SECRET_KEY.startswith("django-insecure-")

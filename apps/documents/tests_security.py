@@ -1,11 +1,19 @@
 import tempfile
 
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase, SimpleTestCase, override_settings
 
 from apps.accounts.models import User, UserRole
 from apps.approvals.models import DocumentRequest
-from apps.documents.models import DocumentAttachment, DocumentDLPScan, DocumentSecurityPolicy, VirusScanStatus
+from apps.documents.models import (
+    DocumentAttachment,
+    DocumentDLPScan,
+    DocumentSecurityPolicy,
+    VirusScanStatus,
+    validate_document_file_for_organization,
+)
+from apps.documents.services.antivirus import scan_document_file
 from apps.documents.services.document_security import (
     download_restriction_reason,
     scan_attachment_for_dlp,
@@ -85,3 +93,22 @@ class DocumentSecurityTests(TestCase):
         )
         self.assertEqual(scan_response.status_code, 200)
         self.assertEqual(scan_response.json()["finding_count"], 1)
+
+
+class DocumentUploadSecurityTests(SimpleTestCase):
+    def test_rejects_declared_mime_type_that_does_not_match_extension(self):
+        uploaded = SimpleUploadedFile(
+            "contract.pdf",
+            b"%PDF-1.7 test",
+            content_type="image/png",
+        )
+
+        with self.assertRaises(ValidationError):
+            validate_document_file_for_organization(uploaded)
+
+    @override_settings(CLAMAV_ENABLED=False, REQUIRE_CLAMAV_SCAN=True)
+    def test_required_antivirus_scan_fails_closed(self):
+        result = scan_document_file("not-a-real-file")
+
+        self.assertEqual(result["status"], VirusScanStatus.ERROR)
+        self.assertIn("required", result["message"])

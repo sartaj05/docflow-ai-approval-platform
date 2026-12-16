@@ -20,6 +20,7 @@ from apps.reports.services.report_helpers import (
     get_report_queryset,
     get_risk_summary,
 )
+from apps.reports.services.history import record_report_download
 
 
 class ReportAccessMixin:
@@ -51,7 +52,14 @@ class RequestReportCSVView(ReportAccessMixin, APIView):
         queryset = self.get_queryset(request)
         if queryset is None:
             return Response({"detail": "You do not have access to reports."}, status=403)
-        return export_requests_to_csv(queryset)
+        response = export_requests_to_csv(queryset)
+        record_report_download(
+            request,
+            response,
+            report_type="REQUESTS",
+            filename="approval_requests_report.csv",
+        )
+        return response
 
 
 class AdvancedAnalyticsCSVView(ReportAccessMixin, APIView):
@@ -88,4 +96,10 @@ class AdvancedAnalyticsCSVView(ReportAccessMixin, APIView):
                 row["pending_breaches"],
                 row["escalated_steps"],
             ])
+        record_report_download(
+            request,
+            response,
+            report_type="ANALYTICS",
+            filename="approval_analytics.csv",
+        )
         return response

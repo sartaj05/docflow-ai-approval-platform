@@ -491,6 +491,7 @@ AI_REVIEW_CONFIDENCE_THRESHOLD = config(
 )
 
 CLAMAV_ENABLED = config("CLAMAV_ENABLED", default=False, cast=bool)
+REQUIRE_CLAMAV_SCAN = config("REQUIRE_CLAMAV_SCAN", default=False, cast=bool)
 CLAMAV_COMMAND = config("CLAMAV_COMMAND", default="clamscan --no-summary")
 CLAMAV_TIMEOUT = config("CLAMAV_TIMEOUT", default=60, cast=int)
 
@@ -551,6 +552,7 @@ DOCFLOW_APP_URL = config(
 
 SENTRY_DSN = config("SENTRY_DSN", default="")
 SENTRY_ENVIRONMENT = config("SENTRY_ENVIRONMENT", default="development")
+REQUIRE_ERROR_MONITORING = config("REQUIRE_ERROR_MONITORING", default=False, cast=bool)
 SENTRY_TRACES_SAMPLE_RATE = config(
     "SENTRY_TRACES_SAMPLE_RATE",
     default=0.0,
@@ -562,7 +564,7 @@ SENTRY_TRACES_SAMPLE_RATE = config(
 # FILE UPLOAD SECURITY
 # ==============================
 
-MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+MAX_UPLOAD_SIZE = config("MAX_UPLOAD_SIZE_MB", default=10, cast=int) * 1024 * 1024
 MAX_BULK_UPLOAD_FILES = config("MAX_BULK_UPLOAD_FILES", default=20, cast=int)
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE
