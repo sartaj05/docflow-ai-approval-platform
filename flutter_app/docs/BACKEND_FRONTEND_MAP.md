@@ -7,7 +7,7 @@ The existing backend is Django and exposes versioned APIs from `config/urls.py`:
 - OpenAPI schema: `/api/v1/schema/` or `/api/v2/schema/`
 - Health endpoint: `/health/`
 
-The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `http://127.0.0.1:8010/api/v1` for local development.
+The Flutter client uses `API_BASE_URL` through `--dart-define` and defaults to `http://127.0.0.1:8000/api/v1`, matching Django's local `runserver` port.
 
 ## Feature comparison
 

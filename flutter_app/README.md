@@ -22,9 +22,9 @@ This folder contains the new Flutter client for the existing Django approval pla
 
 ```powershell
 cd flutter_app
-flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8010/api/v1
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
-For the Android emulator, use `http://10.0.2.2:8010/api/v1`. A physical device needs the development machine's LAN address, and Django must listen on that interface.
+The default matches Django's local `runserver` port. For the Android emulator, use `http://10.0.2.2:8000/api/v1`. A physical device needs the development machine's LAN address, and Django must listen on that interface.
 
 See [docs/BACKEND_FRONTEND_MAP.md](docs/BACKEND_FRONTEND_MAP.md) for the staged API comparison and implementation order.
