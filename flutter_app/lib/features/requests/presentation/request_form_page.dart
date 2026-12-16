@@ -9,10 +9,12 @@ class RequestFormPage extends StatefulWidget {
     super.key,
     required this.repository,
     this.initialRequest,
+    this.initialDraft,
   });
 
   final RequestsRepository repository;
   final ApprovalRequestDetail? initialRequest;
+  final OfflineRequestDraft? initialDraft;
 
   bool get isEditing => initialRequest != null;
 
@@ -50,14 +52,17 @@ class _RequestFormPageState extends State<RequestFormPage> {
   void initState() {
     super.initState();
     final request = widget.initialRequest;
-    _titleController = TextEditingController(text: request?.title ?? '');
-    _descriptionController = TextEditingController(
-      text: request?.description ?? '',
+    final draft = widget.initialDraft;
+    _titleController = TextEditingController(
+      text: request?.title ?? draft?.title ?? '',
     );
-    _category = request?.category ?? 'GENERAL';
-    _priority = request?.priority ?? 'MEDIUM';
-    _departmentId = request?.departmentId;
-    _workflowId = request?.workflowId;
+    _descriptionController = TextEditingController(
+      text: request?.description ?? draft?.description ?? '',
+    );
+    _category = request?.category ?? draft?.category ?? 'GENERAL';
+    _priority = request?.priority ?? draft?.priority ?? 'MEDIUM';
+    _departmentId = request?.departmentId ?? draft?.departmentId;
+    _workflowId = request?.workflowId ?? draft?.workflowId;
     _optionsFuture = widget.repository.fetchFormOptions();
   }
 
@@ -300,17 +305,28 @@ class _RequestFormPageState extends State<RequestFormPage> {
                   const SizedBox(height: 18),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.save_outlined),
-                      label: Text(
-                        widget.isEditing ? 'Save draft' : 'Create draft',
-                      ),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _saveOfflineDraft,
+                          icon: const Icon(Icons.cloud_off_outlined),
+                          label: const Text('Save offline'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _saving ? null : _save,
+                          icon: _saving
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: Text(
+                            widget.isEditing ? 'Save draft' : 'Create draft',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -349,6 +365,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
               workflowId: _workflowId,
             );
       if (!mounted) return;
+      if (widget.initialDraft != null) {
+        await widget.repository.deleteOfflineDraft(widget.initialDraft!.id);
+      }
       Navigator.of(context).pop(request);
     } catch (error) {
       if (!mounted) return;
@@ -357,6 +376,26 @@ class _RequestFormPageState extends State<RequestFormPage> {
         _error = _errorMessage(error);
       });
     }
+  }
+
+  Future<void> _saveOfflineDraft() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = 'Add a title before saving an offline draft.');
+      return;
+    }
+    await widget.repository.saveOfflineDraft(
+      title: title,
+      category: _category,
+      priority: _priority,
+      description: _descriptionController.text,
+      departmentId: _departmentId,
+      workflowId: _workflowId,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Offline draft saved securely on this device.')),
+    );
   }
 }
 

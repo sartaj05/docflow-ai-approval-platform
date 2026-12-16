@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/offline_sync_queue.dart';
 import 'document_models.dart';
 import 'document_security_models.dart';
 
@@ -11,6 +12,40 @@ class DocumentsRepository {
 
   final ApiClient apiClient;
   final String token;
+  static final OfflineUploadQueue _uploadQueue = OfflineUploadQueue();
+
+  Future<List<OfflineUpload>> pendingUploads() => _uploadQueue.pending();
+
+  Future<OfflineUpload> queueUpload({
+    required int requestId,
+    required String fileName,
+    required Uint8List bytes,
+  }) {
+    return _uploadQueue.enqueue(
+      requestId: requestId,
+      fileName: fileName,
+      bytes: bytes,
+    );
+  }
+
+  Future<int> retryPendingUploads() async {
+    final uploads = await _uploadQueue.pending();
+    var processed = 0;
+    for (final upload in uploads) {
+      try {
+        await uploadAttachment(
+          requestId: upload.requestId,
+          fileName: upload.fileName,
+          bytes: upload.bytes,
+        );
+        await _uploadQueue.remove(upload.id);
+        processed++;
+      } catch (_) {
+        // Keep the upload queued for the next foreground/background sync pass.
+      }
+    }
+    return processed;
+  }
 
   Future<List<DocumentAttachment>> fetchAttachments(int requestId) async {
     final response = await apiClient.fetchAttachments(

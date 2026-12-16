@@ -174,6 +174,52 @@ class ApprovalRequestDetail extends ApprovalRequestSummary {
   }
 }
 
+class OfflineRequestDraft {
+  const OfflineRequestDraft({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.priority,
+    required this.description,
+    required this.departmentId,
+    required this.workflowId,
+    required this.savedAt,
+  });
+
+  final String id;
+  final String title;
+  final String category;
+  final String priority;
+  final String description;
+  final int? departmentId;
+  final int? workflowId;
+  final DateTime savedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'category': category,
+    'priority': priority,
+    'description': description,
+    'department_id': departmentId,
+    'workflow_id': workflowId,
+    'saved_at': savedAt.toUtc().toIso8601String(),
+  };
+
+  factory OfflineRequestDraft.fromJson(Map<String, dynamic> json) {
+    return OfflineRequestDraft(
+      id: _asString(json['id']),
+      title: _asString(json['title']),
+      category: _asString(json['category']),
+      priority: _asString(json['priority']),
+      description: _asString(json['description']),
+      departmentId: _asNullableInt(json['department_id']),
+      workflowId: _asNullableInt(json['workflow_id']),
+      savedAt: _asDateTime(json['saved_at']) ?? DateTime.now(),
+    );
+  }
+}
+
 class ApprovalCertificate {
   const ApprovalCertificate({
     required this.id,

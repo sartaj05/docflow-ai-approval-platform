@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -25,14 +27,35 @@ class DocumentManagerPage extends StatefulWidget {
   State<DocumentManagerPage> createState() => _DocumentManagerPageState();
 }
 
-class _DocumentManagerPageState extends State<DocumentManagerPage> {
+class _DocumentManagerPageState extends State<DocumentManagerPage>
+    with WidgetsBindingObserver {
   late Future<List<DocumentAttachment>> _attachmentsFuture;
   bool _uploading = false;
+  Timer? _backgroundSyncTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _attachmentsFuture = widget.repository.fetchAttachments(widget.requestId);
+    _backgroundSyncTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _retryPendingUploads(),
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _backgroundSyncTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_retryPendingUploads());
+    }
   }
 
   @override
@@ -135,12 +158,13 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
     if (files.isEmpty || !mounted) return;
 
     final file = files.single;
+    final bytes = await file.readAsBytes();
     setState(() => _uploading = true);
     try {
       await widget.repository.uploadAttachment(
         requestId: widget.requestId,
         fileName: file.name,
-        bytes: await file.readAsBytes(),
+        bytes: bytes,
       );
       if (!mounted) return;
       setState(() {
@@ -153,7 +177,27 @@ class _DocumentManagerPageState extends State<DocumentManagerPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _uploading = false);
-      _showMessage(_errorMessage(error), isError: true);
+      try {
+        await widget.repository.queueUpload(
+          requestId: widget.requestId,
+          fileName: file.name,
+          bytes: bytes,
+        );
+        if (mounted) {
+          _showMessage('Upload queued for retry when the connection returns.');
+        }
+      } catch (_) {
+        _showMessage(_errorMessage(error), isError: true);
+      }
+    }
+  }
+
+  Future<void> _retryPendingUploads() async {
+    try {
+      final processed = await widget.repository.retryPendingUploads();
+      if (processed > 0 && mounted) _reload();
+    } catch (_) {
+      // Background retry remains best effort.
     }
   }
 

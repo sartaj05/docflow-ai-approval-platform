@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -243,6 +244,93 @@ class OfflineSyncQueue {
 
   Future<void> _save(List<OfflineMutation> items) {
     return _store.write(storageKey, jsonEncode(items.map((item) => item.toJson()).toList()));
+  }
+}
+
+class OfflineUpload {
+  const OfflineUpload({
+    required this.id,
+    required this.requestId,
+    required this.fileName,
+    required this.bytes,
+    required this.enqueuedAt,
+    this.attempts = 0,
+  });
+
+  final String id;
+  final int requestId;
+  final String fileName;
+  final Uint8List bytes;
+  final DateTime enqueuedAt;
+  final int attempts;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'request_id': requestId,
+    'file_name': fileName,
+    'bytes': base64Encode(bytes),
+    'enqueued_at': enqueuedAt.toUtc().toIso8601String(),
+    'attempts': attempts,
+  };
+
+  factory OfflineUpload.fromJson(Map<String, dynamic> json) {
+    return OfflineUpload(
+      id: '${json['id'] ?? ''}',
+      requestId: _asInt(json['request_id']),
+      fileName: '${json['file_name'] ?? 'document'}',
+      bytes: base64Decode('${json['bytes'] ?? ''}'),
+      enqueuedAt: DateTime.tryParse('${json['enqueued_at'] ?? ''}') ?? DateTime.now(),
+      attempts: _asInt(json['attempts']),
+    );
+  }
+}
+
+class OfflineUploadQueue {
+  OfflineUploadQueue({
+    OfflineKeyValueStore? store,
+    this.storageKey = 'docflow.offline.uploads',
+  }) : _store = store ?? SecureOfflineKeyValueStore();
+
+  final OfflineKeyValueStore _store;
+  final String storageKey;
+
+  Future<List<OfflineUpload>> pending() async {
+    final raw = await _store.read(storageKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is List
+          ? decoded.whereType<Map<String, dynamic>>().map(OfflineUpload.fromJson).toList(growable: false)
+          : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<OfflineUpload> enqueue({
+    required int requestId,
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    final uploads = (await pending()).toList();
+    final upload = OfflineUpload(
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      requestId: requestId,
+      fileName: fileName,
+      bytes: bytes,
+      enqueuedAt: DateTime.now(),
+    );
+    uploads.add(upload);
+    await _save(uploads);
+    return upload;
+  }
+
+  Future<void> remove(String id) async {
+    await _save((await pending()).where((item) => item.id != id).toList());
+  }
+
+  Future<void> _save(List<OfflineUpload> uploads) {
+    return _store.write(storageKey, jsonEncode(uploads.map((item) => item.toJson()).toList()));
   }
 }
 

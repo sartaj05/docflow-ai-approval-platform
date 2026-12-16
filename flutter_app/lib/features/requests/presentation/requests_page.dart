@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -10,6 +12,7 @@ import '../data/request_models.dart';
 import '../data/requests_repository.dart';
 import 'request_form_page.dart';
 import 'share_links_dialog.dart';
+import 'offline_drafts_dialog.dart';
 import 'watch_card.dart';
 
 class RequestsPage extends StatefulWidget {
@@ -22,14 +25,35 @@ class RequestsPage extends StatefulWidget {
   State<RequestsPage> createState() => _RequestsPageState();
 }
 
-class _RequestsPageState extends State<RequestsPage> {
+class _RequestsPageState extends State<RequestsPage>
+    with WidgetsBindingObserver {
   late Future<RequestPage> _requestsFuture;
   bool _loadingMore = false;
+  Timer? _syncTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _requestsFuture = widget.repository.fetchRequests();
+    _syncTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => widget.repository.syncPendingMutations(),
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _syncTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.repository.syncPendingMutations());
+    }
   }
 
   @override
@@ -50,6 +74,7 @@ class _RequestsPageState extends State<RequestsPage> {
                 onCreate: _openCreate,
                 loadingMore: _loadingMore,
                 onLoadMore: _loadMore,
+                onOpenDrafts: _openOfflineDrafts,
               ),
             ),
           ),
@@ -108,6 +133,26 @@ class _RequestsPageState extends State<RequestsPage> {
     if (created != null && mounted) _setRequestsFuture();
   }
 
+  Future<void> _openOfflineDrafts() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => OfflineDraftsDialog(
+        repository: widget.repository,
+        onOpen: (draft) async {
+          Navigator.of(context).pop();
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => RequestFormPage(
+                repository: widget.repository,
+                initialDraft: draft,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _openDetail(ApprovalRequestSummary request) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -130,6 +175,7 @@ class _RequestsContent extends StatelessWidget {
     required this.onCreate,
     required this.loadingMore,
     required this.onLoadMore,
+    required this.onOpenDrafts,
   });
 
   final Future<RequestPage> future;
@@ -138,6 +184,7 @@ class _RequestsContent extends StatelessWidget {
   final VoidCallback onCreate;
   final bool loadingMore;
   final VoidCallback onLoadMore;
+  final VoidCallback onOpenDrafts;
 
   @override
   Widget build(BuildContext context) {
@@ -161,13 +208,17 @@ class _RequestsContent extends StatelessWidget {
 
         final page = snapshot.data;
         if (page == null || page.results.isEmpty) {
-          return _EmptyRequests(onCreate: onCreate);
+          return _EmptyRequests(onCreate: onCreate, onOpenDrafts: onOpenDrafts);
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _RequestsHeader(count: page.count, onCreate: onCreate),
+            _RequestsHeader(
+              count: page.count,
+              onCreate: onCreate,
+              onOpenDrafts: onOpenDrafts,
+            ),
             const SizedBox(height: 20),
             for (final request in page.results) ...[
               _RequestCard(request: request, onTap: () => onOpen(request)),
@@ -195,10 +246,15 @@ class _RequestsContent extends StatelessWidget {
 }
 
 class _RequestsHeader extends StatelessWidget {
-  const _RequestsHeader({required this.count, required this.onCreate});
+  const _RequestsHeader({
+    required this.count,
+    required this.onCreate,
+    required this.onOpenDrafts,
+  });
 
   final int count;
   final VoidCallback onCreate;
+  final VoidCallback onOpenDrafts;
 
   @override
   Widget build(BuildContext context) {
@@ -230,10 +286,21 @@ class _RequestsHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add),
-              label: const Text('New request'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onOpenDrafts,
+                  icon: const Icon(Icons.cloud_off_outlined),
+                  label: const Text('Offline drafts'),
+                ),
+                FilledButton.icon(
+                  onPressed: onCreate,
+                  icon: const Icon(Icons.add),
+                  label: const Text('New request'),
+                ),
+              ],
             ),
           ],
         ),
@@ -1663,16 +1730,21 @@ class _RequestMeta extends StatelessWidget {
 }
 
 class _EmptyRequests extends StatelessWidget {
-  const _EmptyRequests({required this.onCreate});
+  const _EmptyRequests({required this.onCreate, required this.onOpenDrafts});
 
   final VoidCallback onCreate;
+  final VoidCallback onOpenDrafts;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _RequestsHeader(count: 0, onCreate: onCreate),
+        _RequestsHeader(
+          count: 0,
+          onCreate: onCreate,
+          onOpenDrafts: onOpenDrafts,
+        ),
         const SizedBox(height: 20),
         Card(
           child: Padding(

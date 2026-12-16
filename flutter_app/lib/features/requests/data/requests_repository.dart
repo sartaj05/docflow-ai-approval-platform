@@ -14,6 +14,56 @@ class RequestsRepository {
   static final OfflineJsonCache _cache = OfflineJsonCache();
   static final OfflineSyncQueue _syncQueue = OfflineSyncQueue();
 
+  String get _draftCacheKey => 'docflow.offline.request-drafts.$token';
+
+  Future<List<OfflineRequestDraft>> fetchOfflineDrafts() async {
+    final value = await _cache.read(_draftCacheKey);
+    final rawDrafts = value?['drafts'];
+    return rawDrafts is List
+        ? rawDrafts
+              .whereType<Map<String, dynamic>>()
+              .map(OfflineRequestDraft.fromJson)
+              .toList(growable: false)
+        : const <OfflineRequestDraft>[];
+  }
+
+  Future<OfflineRequestDraft> saveOfflineDraft({
+    required String title,
+    required String category,
+    required String priority,
+    required String description,
+    int? departmentId,
+    int? workflowId,
+  }) async {
+    final drafts = (await fetchOfflineDrafts()).toList();
+    final draft = OfflineRequestDraft(
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      title: title.trim(),
+      category: category,
+      priority: priority,
+      description: description,
+      departmentId: departmentId,
+      workflowId: workflowId,
+      savedAt: DateTime.now(),
+    );
+    drafts.removeWhere((item) => item.title == draft.title);
+    drafts.insert(0, draft);
+    await _cache.write(_draftCacheKey, {
+      'drafts': drafts.map((item) => item.toJson()).toList(growable: false),
+    });
+    return draft;
+  }
+
+  Future<void> deleteOfflineDraft(String id) async {
+    final drafts = await fetchOfflineDrafts();
+    await _cache.write(_draftCacheKey, {
+      'drafts': drafts
+          .where((item) => item.id != id)
+          .map((item) => item.toJson())
+          .toList(growable: false),
+    });
+  }
+
   Future<List<OfflineMutation>> pendingSyncMutations() => _syncQueue.pending();
 
   Future<OfflineSyncSummary> syncPendingMutations() {
