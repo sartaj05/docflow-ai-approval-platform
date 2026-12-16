@@ -693,6 +693,103 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchStorageIntegrations(String token) async {
+    final response = await _client.get(
+      _endpoint('integrations/storage/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createStorageIntegration({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('integrations/storage/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> syncStorageIntegration({
+    required String token,
+    required int integrationId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('integrations/storage/$integrationId/sync/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAccountingIntegrations(String token) async {
+    final response = await _client.get(
+      _endpoint('integrations/accounting/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createAccountingIntegration({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('integrations/accounting/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> syncAccountingIntegration({
+    required String token,
+    required int integrationId,
+    required int requestId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('integrations/accounting/$integrationId/sync/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'request_id': requestId}),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchChatIntegrations(String token) async {
+    final response = await _client.get(
+      _endpoint('integrations/chat/'),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeList(response);
+  }
+
+  Future<Map<String, dynamic>> createChatIntegration({
+    required String token,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _endpoint('integrations/chat/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode(payload),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> testChatIntegration({
+    required String token,
+    required int integrationId,
+  }) async {
+    final response = await _client.post(
+      _endpoint('integrations/chat/$integrationId/test/'),
+      headers: _jsonTokenHeaders(token),
+      body: '{}',
+    );
+    return _decodeMap(response);
+  }
+
   Future<http.Response> downloadReportCsv({
     required String token,
     required String reportPath,

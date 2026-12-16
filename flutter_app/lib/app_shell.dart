@@ -24,6 +24,8 @@ import 'features/documents/presentation/document_security_page.dart';
 import 'features/documents/presentation/documents_page.dart';
 import 'features/enterprise/data/enterprise_repository.dart';
 import 'features/enterprise/presentation/enterprise_page.dart';
+import 'features/integrations/data/integrations_repository.dart';
+import 'features/integrations/presentation/integrations_page.dart';
 import 'features/notifications/data/notifications_repository.dart';
 import 'features/notifications/presentation/notifications_page.dart';
 import 'features/operations/data/operations_repository.dart';
@@ -59,6 +61,7 @@ class AppShell extends StatefulWidget {
     this.reportsRepository,
     this.adminRepository,
     this.enterpriseRepository,
+    this.integrationsRepository,
     this.currentUserProfile,
     this.initialDeepLink,
     this.searchRepository,
@@ -82,6 +85,7 @@ class AppShell extends StatefulWidget {
   final ReportsRepository? reportsRepository;
   final AdminRepository? adminRepository;
   final EnterpriseRepository? enterpriseRepository;
+  final IntegrationsRepository? integrationsRepository;
   final UserProfile? currentUserProfile;
   final Uri? initialDeepLink;
   final SearchRepository? searchRepository;
@@ -199,6 +203,17 @@ class _AppShellState extends State<AppShell> {
         description: 'Search authorized records and reuse saved filters.',
         backendPath: 'GET /search/ and /search/saved-filters/',
         icon: Icons.search_outlined,
+      ),
+    ),
+    const _Destination(
+      label: 'Integrations',
+      icon: Icons.integration_instructions_outlined,
+      selectedIcon: Icons.integration_instructions,
+      page: PlaceholderPage(
+        title: 'Integrations',
+        description: 'Storage, accounting, and chat integration connections.',
+        backendPath: 'GET/POST /integrations/storage/, /accounting/, /chat/',
+        icon: Icons.integration_instructions_outlined,
       ),
     ),
     const _Destination(
@@ -602,6 +617,19 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
+    final integrationsRepository = widget.integrationsRepository;
+    if (integrationsRepository != null &&
+        currentUserProfile?.role == 'ORG_ADMIN') {
+      final integrationsIndex = destinations.indexWhere(
+        (destination) => destination.label == 'Integrations',
+      );
+      destinations[integrationsIndex] = _Destination(
+        label: 'Integrations',
+        icon: Icons.integration_instructions_outlined,
+        selectedIcon: Icons.integration_instructions,
+        page: IntegrationsPage(repository: integrationsRepository),
+      );
+    }
     final searchRepository = widget.searchRepository;
     if (searchRepository != null) {
       final searchIndex = destinations.indexWhere(
@@ -744,6 +772,7 @@ class _AppShellState extends State<AppShell> {
         return approvalRoles.contains(role);
       case 'Administration':
       case 'Enterprise':
+      case 'Integrations':
       case 'Platform controls':
       case 'Operations':
       case 'Billing':

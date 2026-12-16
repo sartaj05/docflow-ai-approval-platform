@@ -12,6 +12,7 @@ import '../../compliance/data/compliance_repository.dart';
 import '../../documents/data/documents_repository.dart';
 import '../../documents/data/document_security_repository.dart';
 import '../../enterprise/data/enterprise_repository.dart';
+import '../../integrations/data/integrations_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../operations/data/operations_repository.dart';
 import '../../platform/data/platform_repository.dart';
@@ -118,6 +119,10 @@ class _AuthGateState extends State<AuthGate> {
           profile: session.profile,
         ),
         enterpriseRepository: EnterpriseRepository(
+          apiClient: widget.repository.apiClient,
+          token: session.token,
+        ),
+        integrationsRepository: IntegrationsRepository(
           apiClient: widget.repository.apiClient,
           token: session.token,
         ),
