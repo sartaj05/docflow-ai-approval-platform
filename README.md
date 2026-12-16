@@ -11,6 +11,10 @@ DocFlow AI is a Django-based, multi-organization document approval platform. Use
 - FastAPI service for document analysis and AI-related processing
 - Nginx for the public HTTP entry point and static assets
 
+Redis 7+ is required for the Celery worker health checks and control commands. The
+Compose configuration supplies Redis 7; older local Windows Redis builds may accept
+basic connections but are not supported for this application.
+
 The production-style Compose stack is defined in [`docker-compose.yml`](docker-compose.yml). The local Django entry point uses `config.settings.dev`; container deployment uses the settings value supplied by `.env`.
 
 ## Main capabilities

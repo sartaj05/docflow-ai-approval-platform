@@ -24,6 +24,7 @@ STATUS_HEALTHY = "HEALTHY"
 STATUS_WARNING = "WARNING"
 STATUS_DOWN = "DOWN"
 STATUS_UNKNOWN = "UNKNOWN"
+MIN_SUPPORTED_REDIS_VERSION = (5, 0)
 
 
 def now():
@@ -105,6 +106,25 @@ def check_redis():
         )
 
         pong = client.ping()
+        server_version = get_redis_server_version(client)
+
+        if server_version and server_version < MIN_SUPPORTED_REDIS_VERSION:
+            version_text = redis_version_text(server_version)
+            return build_result(
+                name="Redis",
+                status=STATUS_DOWN,
+                message=(
+                    f"Redis server {version_text} is unsupported. "
+                    "Use Redis 5+; Redis 7 is recommended for this project."
+                ),
+                details={
+                    "url": mask_url(redis_url),
+                    "ping": pong,
+                    "redis_version": version_text,
+                    "minimum_supported_version": "5.0",
+                },
+                start_time=start_time,
+            )
 
         return build_result(
             name="Redis",
@@ -113,6 +133,7 @@ def check_redis():
             details={
                 "url": mask_url(redis_url),
                 "ping": pong,
+                "redis_version": redis_version_text(server_version),
             },
             start_time=start_time,
         )
@@ -142,11 +163,62 @@ def mask_url(url):
     return url
 
 
+def get_redis_server_version(client):
+    """Return the Redis server version as a tuple, when the server exposes it."""
+    info = client.info(section="server")
+    raw_version = info.get("redis_version")
+
+    if not raw_version:
+        return None
+
+    version_parts = []
+    for part in str(raw_version).split("."):
+        if not part.isdigit():
+            break
+        version_parts.append(int(part))
+
+    return tuple(version_parts) if version_parts else None
+
+
+def redis_version_text(version):
+    return ".".join(str(part) for part in version) if version else "unknown"
+
+
 def check_celery_worker():
     start_time = time.perf_counter()
 
     try:
+        import redis
+
         from config.celery import app
+
+        redis_url = getattr(
+            settings,
+            "CELERY_BROKER_URL",
+            getattr(settings, "REDIS_URL", ""),
+        )
+        broker_client = redis.from_url(
+            redis_url,
+            socket_connect_timeout=3,
+            socket_timeout=3,
+        )
+        server_version = get_redis_server_version(broker_client)
+
+        if server_version and server_version < MIN_SUPPORTED_REDIS_VERSION:
+            version_text = redis_version_text(server_version)
+            return build_result(
+                name="Celery Worker",
+                status=STATUS_DOWN,
+                message=(
+                    f"Celery worker health cannot be verified with Redis {version_text}. "
+                    "Use Redis 5+; Redis 7 is recommended for this project."
+                ),
+                details={
+                    "redis_version": version_text,
+                    "minimum_supported_version": "5.0",
+                },
+                start_time=start_time,
+            )
 
         inspector = app.control.inspect(timeout=3)
 

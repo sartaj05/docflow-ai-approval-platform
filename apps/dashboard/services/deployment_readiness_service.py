@@ -10,6 +10,12 @@ from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
+from .system_health_service import (
+    MIN_SUPPORTED_REDIS_VERSION,
+    get_redis_server_version,
+    redis_version_text,
+)
+
 
 CHECK_PASS = "PASS"
 CHECK_WARNING = "WARNING"
@@ -315,6 +321,25 @@ def check_redis_connection():
             socket_timeout=3,
         )
         client.ping()
+        server_version = get_redis_server_version(client)
+
+        if server_version and server_version < MIN_SUPPORTED_REDIS_VERSION:
+            version_text = redis_version_text(server_version)
+            return make_check(
+                key="redis",
+                title="Redis Connection",
+                status=CHECK_FAIL,
+                message=(
+                    f"Redis server {version_text} is unsupported. "
+                    "Use Redis 5+; Redis 7 is recommended for this project."
+                ),
+                recommendation="Run the project Redis 7 service from docker-compose.yml.",
+                details={
+                    "broker_url_configured": True,
+                    "redis_version": version_text,
+                    "minimum_supported_version": "5.0",
+                },
+            )
 
         return make_check(
             key="redis",
@@ -323,6 +348,7 @@ def check_redis_connection():
             message="Redis is reachable.",
             details={
                 "broker_url_configured": True,
+                "redis_version": redis_version_text(server_version),
             },
         )
 
@@ -338,7 +364,38 @@ def check_redis_connection():
 
 def check_celery_worker():
     try:
+        import redis
+
         from config.celery import app
+
+        redis_url = getattr(
+            settings,
+            "CELERY_BROKER_URL",
+            getattr(settings, "REDIS_URL", ""),
+        )
+        broker_client = redis.from_url(
+            redis_url,
+            socket_connect_timeout=3,
+            socket_timeout=3,
+        )
+        server_version = get_redis_server_version(broker_client)
+
+        if server_version and server_version < MIN_SUPPORTED_REDIS_VERSION:
+            version_text = redis_version_text(server_version)
+            return make_check(
+                key="celery_worker",
+                title="Celery Worker",
+                status=CHECK_FAIL,
+                message=(
+                    f"Celery worker health cannot be verified with Redis {version_text}. "
+                    "Use Redis 5+; Redis 7 is recommended for this project."
+                ),
+                recommendation="Run the project Redis 7 service from docker-compose.yml.",
+                details={
+                    "redis_version": version_text,
+                    "minimum_supported_version": "5.0",
+                },
+            )
 
         inspector = app.control.inspect(timeout=3)
         response = inspector.ping() or {}
