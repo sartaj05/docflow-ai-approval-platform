@@ -29,6 +29,13 @@ class ApprovalInboxItemSerializer(serializers.ModelSerializer):
     request_title = serializers.CharField(source="request.title", read_only=True)
     request_status = serializers.CharField(source="request.status", read_only=True)
     due_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    reminder_sent_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    escalated_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    reminder_before_hours = serializers.IntegerField(
+        source="workflow_step.reminder_before_hours",
+        read_only=True,
+        allow_null=True,
+    )
 
     class Meta:
         model = ApprovalStep
@@ -42,6 +49,10 @@ class ApprovalInboxItemSerializer(serializers.ModelSerializer):
             "role_required",
             "status",
             "due_at",
+            "reminder_sent_at",
+            "escalated_at",
+            "escalation_count",
+            "reminder_before_hours",
             "is_overdue",
             "created_at",
         ]

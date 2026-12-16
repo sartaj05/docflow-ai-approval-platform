@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../data/approval_models.dart';
 import '../data/approvals_repository.dart';
+import 'reminder_history_dialog.dart';
 
 class ApprovalInboxPage extends StatefulWidget {
   const ApprovalInboxPage({super.key, required this.repository});
@@ -52,11 +53,16 @@ class _ApprovalInboxPageState extends State<ApprovalInboxPage> {
                     );
                   }
                   final items = snapshot.data ?? const <ApprovalInboxItem>[];
-                  if (items.isEmpty) return const _EmptyInbox();
+                  if (items.isEmpty) {
+                    return _EmptyInbox(onReminders: _openReminderHistory);
+                  }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _InboxHeader(count: items.length),
+                      _InboxHeader(
+                        count: items.length,
+                        onReminders: _openReminderHistory,
+                      ),
                       if (_selectedStepIds.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         _BulkActionBar(
@@ -205,12 +211,20 @@ class _ApprovalInboxPageState extends State<ApprovalInboxPage> {
     );
     if (result != null && mounted) _reload();
   }
+
+  Future<void> _openReminderHistory() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ReminderHistoryDialog(repository: widget.repository),
+    );
+  }
 }
 
 class _InboxHeader extends StatelessWidget {
-  const _InboxHeader({required this.count});
+  const _InboxHeader({required this.count, required this.onReminders});
 
   final int count;
+  final VoidCallback onReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -232,9 +246,21 @@ class _InboxHeader extends StatelessWidget {
           ).textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
-        Chip(
-          avatar: const Icon(Icons.pending_actions_outlined, size: 18),
-          label: Text('$count pending ${count == 1 ? 'step' : 'steps'}'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Chip(
+              avatar: const Icon(Icons.pending_actions_outlined, size: 18),
+              label: Text('$count pending ${count == 1 ? 'step' : 'steps'}'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onReminders,
+              icon: const Icon(Icons.history_outlined),
+              label: const Text('Reminder history'),
+            ),
+          ],
         ),
       ],
     );
@@ -334,6 +360,33 @@ class _InboxCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (item.reminderBeforeHours != null ||
+                  item.reminderSentAt != null ||
+                  item.escalatedAt != null) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 18,
+                  runSpacing: 8,
+                  children: [
+                    if (item.reminderBeforeHours != null)
+                      _InboxMeta(
+                        icon: Icons.tune_outlined,
+                        label: 'Reminder ${item.reminderBeforeHours}h before due',
+                      ),
+                    if (item.reminderSentAt != null)
+                      _InboxMeta(
+                        icon: Icons.notifications_active_outlined,
+                        label: 'Reminder sent',
+                      ),
+                    if (item.escalatedAt != null)
+                      _InboxMeta(
+                        icon: Icons.trending_up_outlined,
+                        label: 'Escalated (${item.escalationCount})',
+                        color: colorScheme.error,
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -480,7 +533,24 @@ class _ApprovalReviewPageState extends State<ApprovalReviewPage> {
                                     ? Theme.of(context).colorScheme.error
                                     : null,
                               ),
+                              if (item.reminderBeforeHours != null)
+                                _InboxMeta(
+                                  icon: Icons.tune_outlined,
+                                  label: 'Reminder ${item.reminderBeforeHours}h before due',
+                                ),
+                              if (item.escalatedAt != null)
+                                _InboxMeta(
+                                  icon: Icons.trending_up_outlined,
+                                  label: 'Escalated (${item.escalationCount})',
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                             ],
+                          ),
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: _submitting ? null : _sendReminder,
+                            icon: const Icon(Icons.notifications_active_outlined),
+                            label: const Text('Send reminder'),
                           ),
                         ],
                       ),
@@ -617,6 +687,50 @@ class _ApprovalReviewPageState extends State<ApprovalReviewPage> {
       });
     }
   }
+
+  Future<void> _sendReminder() async {
+    final controller = TextEditingController();
+    final message = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send approval reminder'),
+        content: TextField(
+          controller: controller,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            labelText: 'Message (optional)',
+            hintText: 'Please review this approval step when you can.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (message == null || !mounted) return;
+    try {
+      await widget.repository.sendReminder(
+        stepId: widget.item.id,
+        message: message,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Approval reminder sent.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = _errorMessage(error));
+    }
+  }
 }
 
 class _InboxMeta extends StatelessWidget {
@@ -642,14 +756,16 @@ class _InboxMeta extends StatelessWidget {
 }
 
 class _EmptyInbox extends StatelessWidget {
-  const _EmptyInbox();
+  const _EmptyInbox({required this.onReminders});
+
+  final VoidCallback onReminders;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _InboxHeader(count: 0),
+        _InboxHeader(count: 0, onReminders: onReminders),
         const SizedBox(height: 20),
         Card(
           child: Padding(

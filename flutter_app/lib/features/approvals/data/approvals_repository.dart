@@ -12,6 +12,26 @@ class ApprovalsRepository {
     return response.map(ApprovalInboxItem.fromJson).toList(growable: false);
   }
 
+  Future<ApprovalReminderPage> fetchReminderHistory({int? requestId}) async {
+    final response = await apiClient.fetchApprovalReminders(
+      token: token,
+      requestId: requestId,
+    );
+    return ApprovalReminderPage.fromJson(response);
+  }
+
+  Future<ApprovalReminder> sendReminder({
+    required int stepId,
+    String message = '',
+  }) async {
+    final response = await apiClient.sendApprovalReminder(
+      token: token,
+      stepId: stepId,
+      message: message.trim(),
+    );
+    return ApprovalReminder.fromJson(response);
+  }
+
   Future<ApprovalActionResult> approveStep({
     required int stepId,
     required String comment,

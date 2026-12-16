@@ -446,6 +446,35 @@ class ApiClient {
     return _decodeList(response);
   }
 
+  Future<Map<String, dynamic>> fetchApprovalReminders({
+    required String token,
+    int? requestId,
+  }) async {
+    final response = await _client.get(
+      _endpoint(
+        'reminders/',
+        queryParameters: {
+          if (requestId != null) 'request_id': '$requestId',
+        },
+      ),
+      headers: _tokenHeaders(token),
+    );
+    return _decodeMap(response);
+  }
+
+  Future<Map<String, dynamic>> sendApprovalReminder({
+    required String token,
+    required int stepId,
+    String message = '',
+  }) async {
+    final response = await _client.post(
+      _endpoint('approval-steps/$stepId/reminders/'),
+      headers: _jsonTokenHeaders(token),
+      body: jsonEncode({'message': message}),
+    );
+    return _decodeMap(response);
+  }
+
   Future<Map<String, dynamic>> performApprovalAction({
     required String token,
     required int stepId,
